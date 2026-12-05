@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import path from 'node:path';
 import { createAuthMiddleware } from './middleware/auth.js';
 import { createAuthRateLimit } from './middleware/rate-limit.js';
 import { createRequestLogger } from './middleware/request-logger.js';
@@ -15,16 +16,26 @@ import { createComplaintRepository } from './repositories/complaint.repository.j
 import { createAuditRepository } from './repositories/audit.repository.js';
 import { createPasswordResetRepository } from './repositories/password-reset.repository.js';
 import { createFavouriteRepository } from './repositories/favourite.repository.js';
+import { createAdminProfileRepository } from './repositories/admin-profile.repository.js';
+import { createMessageRepository } from './repositories/message.repository.js';
+import { createNotificationRepository } from './repositories/notification.repository.js';
+import { createUploadRepository } from './repositories/upload.repository.js';
 import { createAuthService } from './services/auth.service.js';
 import { createServiceCategoryService } from './services/service-category.service.js';
 import { createProviderService } from './services/provider.service.js';
 import { createFavouriteService } from './services/favourite.service.js';
 import { createRequestService } from './services/request.service.js';
 import { createQuotationService } from './services/quotation.service.js';
+import { createMarketplaceExpiryService } from './services/marketplace-expiry.service.js';
 import { createBookingService } from './services/booking.service.js';
 import { createReviewService } from './services/review.service.js';
 import { createComplaintService } from './services/complaint.service.js';
 import { createAdminService } from './services/admin.service.js';
+import { createAdminProfileService } from './services/admin-profile.service.js';
+import { createMessageService } from './services/message.service.js';
+import { createNotificationService } from './services/notification.service.js';
+import { createUploadService } from './services/upload.service.js';
+import { createLocationService } from './services/location.service.js';
 import { createHealthController } from './controllers/health.controller.js';
 import { createAuthController } from './controllers/auth.controller.js';
 import { createServiceCategoryController } from './controllers/service-category.controller.js';
@@ -32,9 +43,15 @@ import { createProviderController } from './controllers/provider.controller.js';
 import { createFavouriteController } from './controllers/favourite.controller.js';
 import { createMarketplaceController } from './controllers/marketplace.controller.js';
 import { createAdminController } from './controllers/admin.controller.js';
+import { createAdminProfileController } from './controllers/admin-profile.controller.js';
+import { createMessageController } from './controllers/message.controller.js';
+import { createNotificationController } from './controllers/notification.controller.js';
+import { createUploadController } from './controllers/upload.controller.js';
+import { createLocationController } from './controllers/location.controller.js';
+import { createUploadMiddleware } from './middleware/upload.js';
 import { createApiRouter } from './routes/api.routes.js';
 
-export function buildRepositories(collections) {
+export function buildRepositories(collections, mongoClient) {
   return {
     userRepository: createUserRepository(collections.users),
     serviceRepository: createServiceRepository(collections.services),
@@ -46,6 +63,10 @@ export function buildRepositories(collections) {
     auditRepository: createAuditRepository(collections.audit),
     passwordResetRepository: createPasswordResetRepository(collections.passwordResets),
     favouriteRepository: createFavouriteRepository(collections.favourites),
+    adminProfileRepository: createAdminProfileRepository(collections.users, mongoClient),
+    messageRepository: createMessageRepository(collections.messages),
+    notificationRepository: createNotificationRepository(collections.notifications),
+    uploadRepository: createUploadRepository(collections.uploads),
   };
 }
 
@@ -57,6 +78,10 @@ export function createApp({
   logError,
   rateLimitOptions,
 }) {
+  const notificationService = createNotificationService({
+    notificationRepository: repositories.notificationRepository,
+    logError,
+  });
   const authService = createAuthService({
     userRepository: repositories.userRepository,
     passwordResetRepository: repositories.passwordResetRepository,
@@ -74,6 +99,8 @@ export function createApp({
   const providerService = createProviderService({
     providerRepository: repositories.providerRepository,
     auditRepository: repositories.auditRepository,
+    notificationService,
+    uploadRepository: repositories.uploadRepository,
   });
   const favouriteService = createFavouriteService({
     favouriteRepository: repositories.favouriteRepository,
@@ -84,13 +111,25 @@ export function createApp({
     serviceRepository: repositories.serviceRepository,
     providerRepository: repositories.providerRepository,
     quotationRepository: repositories.quotationRepository,
+    uploadRepository: repositories.uploadRepository,
   });
   const quotationService = createQuotationService({
     quotationRepository: repositories.quotationRepository,
     requestRepository: repositories.requestRepository,
     providerRepository: repositories.providerRepository,
+    notificationService,
+  });
+  const marketplaceExpiryService = createMarketplaceExpiryService({
+    requestRepository: repositories.requestRepository,
+    quotationRepository: repositories.quotationRepository,
   });
   const bookingService = createBookingService({
+    requestRepository: repositories.requestRepository,
+    providerRepository: repositories.providerRepository,
+    notificationService,
+  });
+  const messageService = createMessageService({
+    messageRepository: repositories.messageRepository,
     requestRepository: repositories.requestRepository,
     providerRepository: repositories.providerRepository,
   });
@@ -102,6 +141,7 @@ export function createApp({
   const complaintService = createComplaintService({
     complaintRepository: repositories.complaintRepository,
     auditRepository: repositories.auditRepository,
+    notificationService,
   });
   const adminService = createAdminService({
     userRepository: repositories.userRepository,
@@ -110,6 +150,15 @@ export function createApp({
     complaintRepository: repositories.complaintRepository,
     reviewRepository: repositories.reviewRepository,
     auditRepository: repositories.auditRepository,
+  });
+  const adminProfileService = createAdminProfileService(repositories.adminProfileRepository);
+  const locationService = createLocationService();
+  const uploadDirectory = config.uploadDirectory || path.resolve('private-uploads');
+  const uploadService = createUploadService({
+    uploadRepository: repositories.uploadRepository,
+    providerRepository: repositories.providerRepository,
+    requestRepository: repositories.requestRepository,
+    uploadDirectory,
   });
 
   const app = express();
@@ -133,6 +182,12 @@ export function createApp({
       complaintService,
     }),
     adminController: createAdminController({ adminService, complaintService }),
+    adminProfileController: createAdminProfileController({ adminProfileService }),
+    messageController: createMessageController({ messageService }),
+    notificationController: createNotificationController({ notificationService }),
+    uploadController: createUploadController({ uploadService }),
+    uploadMiddleware: createUploadMiddleware(uploadDirectory),
+    locationController: createLocationController({ locationService }),
     authMiddleware: createAuthMiddleware({
       jwtKey: config.jwtKey,
       userRepository: repositories.userRepository,
@@ -144,5 +199,14 @@ export function createApp({
   app.use(notFoundHandler);
   app.use(createErrorHandler(logError));
 
-  return { app, services: { authService } };
+  return {
+    app,
+    services: {
+      authService,
+      adminProfileService,
+      marketplaceExpiryService,
+      uploadService,
+      locationService,
+    },
+  };
 }

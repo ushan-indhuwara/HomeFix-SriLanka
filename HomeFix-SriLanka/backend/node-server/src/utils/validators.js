@@ -35,12 +35,15 @@ export function requireFutureDate(value, field, now = new Date()) {
 
 export function parseUrls(value, max = 5) {
   if (value == null) return [];
+  const isAllowedUrl = (item) =>
+    typeof item === 'string' &&
+    (/^https?:\/\//i.test(item) || /^\/api\/uploads\/[a-f\d]{24}$/i.test(item));
   if (
     !Array.isArray(value) ||
     value.length > max ||
-    value.some((item) => typeof item !== 'string' || !/^https?:\/\//i.test(item))
+    value.some((item) => !isAllowedUrl(item))
   ) {
-    throw fail(400, `URLs must be an array of up to ${max} HTTP(S) links`);
+    throw fail(400, `URLs must be an array of up to ${max} HTTP(S) links or managed upload paths`);
   }
   return value;
 }

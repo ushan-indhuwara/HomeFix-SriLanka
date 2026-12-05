@@ -1,6 +1,6 @@
 # HomeFix Sri Lanka API
 
-The Java 17 / Spring Boot REST API is the active backend for the React/Vite application. It uses MongoDB and lives separately from the legacy TypeScript admin-profile module in `backend/src/admin-profile`; that module is preserved and is not mounted by this Java service.
+The Java 17 / Spring Boot REST API is the active backend for the React/Vite application. It uses MongoDB and lives separately from the Node.js API in `backend/node-server`.
 
 ## Requirements
 
@@ -134,4 +134,4 @@ Booking state transitions are enforced server-side and every change records acto
 - Image upload/object storage, maps, and email/SMS delivery are not configured. Request-photo, portfolio, and evidence fields accept URLs/references only; the API does not fetch files or create upload links. Verification evidence is returned only by authenticated provider-own/admin endpoints. Use private storage and restricted links before deploying real evidence.
 - Location remains a manually entered area/address. No external API key or sample customer/provider records are required.
 - Notifications and in-app messaging are not integrated yet; database state is authoritative.
-- The legacy TypeScript admin-profile module remains isolated and unchanged. It has its own integration notes in `backend/README.md`.
+- Node-specific Admin profile endpoints are implemented in `backend/node-server`; they are not mounted by this Java service.

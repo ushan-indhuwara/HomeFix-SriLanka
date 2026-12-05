@@ -22,11 +22,14 @@ export async function connectDatabase(uri, dbName) {
     providers: db.collection('provider_profiles'),
     requests: db.collection('service_requests'),
     quotations: db.collection('quotations'),
+    messages: db.collection('booking_messages'),
     reviews: db.collection('reviews'),
     complaints: db.collection('complaints'),
     audit: db.collection('audit_events'),
     passwordResets: db.collection('password_resets'),
     favourites: db.collection('customer_favourites'),
+    notifications: db.collection('user_notifications'),
+    uploads: db.collection('uploads'),
   };
 
   await Promise.all([
@@ -37,6 +40,11 @@ export async function connectDatabase(uri, dbName) {
     ensureUniqueIndex(collections.services, { slug: 1 }),
     ensureUniqueIndex(collections.passwordResets, { tokenHash: 1 }),
     ensureUniqueIndex(collections.favourites, { customerId: 1, providerId: 1 }),
+    collections.requests.createIndex({ status: 1, expiresAt: 1 }),
+    collections.quotations.createIndex({ status: 1, expiresAt: 1 }),
+    collections.messages.createIndex({ bookingId: 1, createdAt: -1 }),
+    collections.notifications.createIndex({ userId: 1, createdAt: -1 }),
+    collections.uploads.createIndex({ ownerUserId: 1, createdAt: -1 }),
   ]);
 
   return {

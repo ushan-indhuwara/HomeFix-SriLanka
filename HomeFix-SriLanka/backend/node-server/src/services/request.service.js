@@ -1,6 +1,17 @@
 import { fail } from '../utils/errors.js';
 import { sid } from '../utils/http.js';
 import { parseUrls, requireFutureDate, requireText } from '../utils/validators.js';
+import { OPEN_REQUEST_TTL_MS } from '../constants/marketplace.js';
+
+const draftFields = new Set([
+  'categoryId',
+  'description',
+  'area',
+  'address',
+  'contactPreference',
+  'preferredDateTime',
+  'photoUrls',
+]);
 
 function maskRequestForUnbookedProvider(request) {
   return {
@@ -13,13 +24,39 @@ function maskRequestForUnbookedProvider(request) {
   };
 }
 
+function requireBody(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw fail(400, 'A request body is required');
+  }
+}
+
+function optionalText(value, max, field) {
+  if (value == null || (typeof value === 'string' && !value.trim())) return null;
+  return requireText(value, max, field);
+}
+
 export function createRequestService({
   requestRepository,
   serviceRepository,
   providerRepository,
   quotationRepository,
+  uploadRepository,
 }) {
-  async function createRequest(userId, body) {
+  async function validatePhotoOwnership(userId, photoUrls) {
+    for (const url of photoUrls) {
+      if (!url.startsWith('/api/uploads/')) continue;
+      const upload = await uploadRepository?.findByUrl(url);
+      if (
+        !upload ||
+        upload.ownerUserId !== String(userId) ||
+        upload.purpose !== 'REQUEST_PHOTO'
+      ) {
+        throw fail(400, 'Request photos must be uploads owned by your account');
+      }
+    }
+  }
+
+  async function validateRequestFields(body, now) {
     const categoryId = requireText(body.categoryId, 100, 'categoryId');
     if (!(await serviceRepository.findActiveById(categoryId))) {
       throw fail(400, 'Choose an active service category');
@@ -30,9 +67,7 @@ export function createRequestService({
       throw fail(400, 'contactPreference must be PHONE or EMAIL');
     }
 
-    const now = new Date();
-    const doc = {
-      customerId: String(userId),
+    const fields = {
       categoryId,
       description: requireText(body.description, 3000, 'description'),
       area: requireText(body.area, 100, 'area'),
@@ -40,15 +75,115 @@ export function createRequestService({
       contactPreference,
       preferredDateTime: requireFutureDate(body.preferredDateTime, 'preferredDateTime', now),
       photoUrls: parseUrls(body.photoUrls),
+    };
+    return fields;
+  }
+
+  async function parseDraftPatch(userId, body) {
+    requireBody(body);
+    for (const key of Object.keys(body)) {
+      if (!draftFields.has(key)) throw fail(400, `Draft field ${key} cannot be changed`);
+    }
+
+    const patch = {};
+    if ('categoryId' in body) {
+      patch.categoryId = optionalText(body.categoryId, 100, 'categoryId');
+      if (patch.categoryId && !(await serviceRepository.findActiveById(patch.categoryId))) {
+        throw fail(400, 'Choose an active service category');
+      }
+    }
+    if ('description' in body) patch.description = optionalText(body.description, 3000, 'description');
+    if ('area' in body) patch.area = optionalText(body.area, 100, 'area');
+    if ('address' in body) patch.address = optionalText(body.address, 300, 'address');
+    if ('contactPreference' in body) {
+      const preference = optionalText(body.contactPreference, 10, 'contactPreference');
+      const normalized = preference?.toUpperCase() ?? null;
+      if (normalized && !['PHONE', 'EMAIL'].includes(normalized)) {
+        throw fail(400, 'contactPreference must be PHONE or EMAIL');
+      }
+      patch.contactPreference = normalized;
+    }
+    if ('preferredDateTime' in body) {
+      patch.preferredDateTime = body.preferredDateTime == null || body.preferredDateTime === ''
+        ? null
+        : requireFutureDate(body.preferredDateTime, 'preferredDateTime');
+    }
+    if ('photoUrls' in body) {
+      patch.photoUrls = parseUrls(body.photoUrls);
+      await validatePhotoOwnership(userId, patch.photoUrls);
+    }
+    return patch;
+  }
+
+  async function createRequest(userId, body) {
+    requireBody(body);
+    const now = new Date();
+    const fields = await validateRequestFields(body, now);
+    await validatePhotoOwnership(userId, fields.photoUrls);
+    const doc = {
+      customerId: String(userId),
+      ...fields,
       status: 'OPEN',
       acceptedQuotationId: null,
       booking: null,
+      openedAt: now,
+      expiresAt: new Date(now.getTime() + OPEN_REQUEST_TTL_MS),
       createdAt: now,
       updatedAt: now,
     };
 
     const created = await requestRepository.insert(doc);
     return sid(created);
+  }
+
+  async function createDraft(userId, body) {
+    const patch = await parseDraftPatch(userId, body);
+    const now = new Date();
+    const doc = {
+      customerId: String(userId),
+      categoryId: null,
+      description: null,
+      area: null,
+      address: null,
+      contactPreference: null,
+      preferredDateTime: null,
+      photoUrls: [],
+      ...patch,
+      status: 'DRAFT',
+      acceptedQuotationId: null,
+      booking: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    return sid(await requestRepository.insert(doc));
+  }
+
+  async function updateDraft(userId, id, body) {
+    const patch = await parseDraftPatch(userId, body);
+    const updated = await requestRepository.updateDraftOwned(id, userId, patch, new Date());
+    if (!updated) throw fail(409, 'Only your draft requests can be edited');
+    return sid(updated);
+  }
+
+  async function submitDraft(userId, id) {
+    const draft = await requestRepository.findDraftOwned(id, userId);
+    if (!draft) throw fail(404, 'Draft request not found');
+    const now = new Date();
+    const fields = await validateRequestFields(draft, now);
+    await validatePhotoOwnership(userId, fields.photoUrls);
+    const updated = await requestRepository.publishDraftOwned(
+      id,
+      userId,
+      {
+        ...fields,
+        status: 'OPEN',
+        openedAt: now,
+        expiresAt: new Date(now.getTime() + OPEN_REQUEST_TTL_MS),
+        updatedAt: now,
+      },
+    );
+    if (!updated) throw fail(409, 'Draft request is no longer available to submit');
+    return sid(updated);
   }
 
   async function listMine(userId) {
@@ -75,13 +210,13 @@ export function createRequestService({
     if (user.role === 'PROVIDER') {
       const provider = await providerRepository.findByUserId(user._id);
       const isBookedProvider = provider && request.booking?.providerId === String(provider._id);
-      const isEligibleOpen =
+      const isEligibleRequest =
         provider &&
-        request.status === 'OPEN' &&
+        ['OPEN', 'QUOTED'].includes(request.status) &&
         provider.categoryIds.includes(request.categoryId) &&
         provider.serviceAreas.includes(request.area);
 
-      if (!isBookedProvider && !isEligibleOpen) {
+      if (!isBookedProvider && !isEligibleRequest) {
         throw fail(403, 'You cannot view this request');
       }
       if (!isBookedProvider) {
@@ -94,12 +229,19 @@ export function createRequestService({
 
   async function cancelRequest(userId, id, body) {
     const reason = requireText(body.reason, 500, 'reason');
-    const open = await requestRepository.findOpenOwned(id, userId);
-    if (!open) throw fail(409, 'Only your open requests can be cancelled');
-
-    await requestRepository.cancelOpen(id, reason);
+    const cancelled = await requestRepository.cancelAvailableOwned(id, userId, reason, new Date());
+    if (!cancelled) throw fail(409, 'Only your open or quoted requests can be cancelled');
     await quotationRepository.withdrawActiveByRequest(id);
   }
 
-  return { createRequest, listMine, listOpenForProvider, getById, cancelRequest };
+  return {
+    createRequest,
+    createDraft,
+    updateDraft,
+    submitDraft,
+    listMine,
+    listOpenForProvider,
+    getById,
+    cancelRequest,
+  };
 }

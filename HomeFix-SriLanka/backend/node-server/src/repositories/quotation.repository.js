@@ -33,6 +33,19 @@ export function createQuotationRepository(quotations) {
         { $set: { status: 'WITHDRAWN', updatedAt: new Date() } },
       );
     },
+    expireDue(now = new Date()) {
+      return quotations.updateMany(
+        { status: 'ACTIVE', expiresAt: { $lte: now } },
+        { $set: { status: 'EXPIRED', updatedAt: now } },
+      );
+    },
+    expireActiveForRequests(requestIds, now = new Date()) {
+      if (!requestIds.length) return Promise.resolve({ modifiedCount: 0 });
+      return quotations.updateMany(
+        { requestId: { $in: requestIds.map(String) }, status: 'ACTIVE' },
+        { $set: { status: 'EXPIRED', updatedAt: now } },
+      );
+    },
     findValidActiveForCustomer(quotationId, customerId, now = new Date()) {
       const _id = idOf(quotationId);
       if (!_id) return Promise.resolve(null);

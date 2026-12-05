@@ -12,13 +12,25 @@ export function createMarketplaceController({
       const created = await requestService.createRequest(req.user._id, req.body);
       return ok(res, 'Service request submitted', created, 201);
     },
+    async createDraft(req, res) {
+      const created = await requestService.createDraft(req.user._id, req.body);
+      return ok(res, 'Service request draft saved', created, 201);
+    },
+    async updateDraft(req, res) {
+      const updated = await requestService.updateDraft(req.user._id, req.params.id, req.body);
+      return ok(res, 'Service request draft updated', updated);
+    },
+    async submitDraft(req, res) {
+      const submitted = await requestService.submitDraft(req.user._id, req.params.id);
+      return ok(res, 'Service request submitted', submitted);
+    },
     async listMyRequests(req, res) {
       const list = await requestService.listMine(req.user._id);
       return ok(res, 'Your service requests', list);
     },
     async listProviderRequests(req, res) {
       const list = await requestService.listOpenForProvider(req.user._id);
-      return ok(res, 'Open requests in your service areas', list);
+      return ok(res, 'Available requests in your service areas', list);
     },
     async getRequestById(req, res) {
       const request = await requestService.getById(req.user, req.params.id);

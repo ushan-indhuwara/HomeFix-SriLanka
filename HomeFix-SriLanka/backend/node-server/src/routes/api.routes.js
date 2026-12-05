@@ -8,6 +8,12 @@ export function createApiRouter({
   favouriteController,
   marketplaceController,
   adminController,
+  adminProfileController,
+  messageController,
+  notificationController,
+  uploadController,
+  uploadMiddleware,
+  locationController,
   authMiddleware,
   authRateLimit,
 }) {
@@ -47,6 +53,9 @@ export function createApiRouter({
 
   // Requests & quotations
   router.post('/requests', authenticate, requireRoles('CUSTOMER'), marketplaceController.createRequest);
+  router.post('/requests/drafts', authenticate, requireRoles('CUSTOMER'), marketplaceController.createDraft);
+  router.patch('/requests/:id', authenticate, requireRoles('CUSTOMER'), marketplaceController.updateDraft);
+  router.post('/requests/:id/submit', authenticate, requireRoles('CUSTOMER'), marketplaceController.submitDraft);
   router.get('/requests/mine', authenticate, requireRoles('CUSTOMER'), marketplaceController.listMyRequests);
   router.get('/provider/requests', authenticate, requireRoles('PROVIDER'), marketplaceController.listProviderRequests);
   router.get('/requests/:id', authenticate, requireRoles('CUSTOMER', 'PROVIDER'), marketplaceController.getRequestById);
@@ -59,6 +68,8 @@ export function createApiRouter({
 
   // Bookings & reviews
   router.get('/bookings/mine', authenticate, requireRoles('CUSTOMER', 'PROVIDER'), marketplaceController.listMyBookings);
+  router.get('/bookings/:id/messages', authenticate, requireRoles('CUSTOMER', 'PROVIDER'), messageController.list);
+  router.post('/bookings/:id/messages', authenticate, requireRoles('CUSTOMER', 'PROVIDER'), messageController.send);
   router.patch('/bookings/:id/status', authenticate, requireRoles('CUSTOMER', 'PROVIDER'), marketplaceController.updateBookingStatus);
   router.post('/reviews', authenticate, requireRoles('CUSTOMER'), marketplaceController.createReview);
   router.get('/providers/:providerId/reviews', marketplaceController.listProviderReviews);
@@ -67,7 +78,26 @@ export function createApiRouter({
   router.post('/complaints', authenticate, requireRoles('CUSTOMER', 'PROVIDER'), marketplaceController.createComplaint);
   router.get('/complaints/mine', authenticate, marketplaceController.listMyComplaints);
 
+  // Notifications
+  router.get('/notifications', authenticate, notificationController.listMine);
+  router.patch('/notifications/:id/read', authenticate, notificationController.markRead);
+
+  // Uploads
+  router.post('/uploads/request-photos', authenticate, requireRoles('CUSTOMER'), uploadMiddleware, uploadController.requestPhoto);
+  router.post('/uploads/portfolio', authenticate, requireRoles('PROVIDER'), uploadMiddleware, uploadController.portfolio);
+  router.post('/uploads/verification-evidence', authenticate, requireRoles('PROVIDER'), uploadMiddleware, uploadController.verificationEvidence);
+  router.get('/uploads/:id', maybeAuth, uploadController.getFile);
+
+  // Manual Sri Lanka location lookup and coordinate validation
+  router.get('/locations/districts', locationController.listDistricts);
+  router.post('/locations/validate', locationController.validate);
+
   // Admin
+  router.post('/admin/profile', authenticate, requireRoles('ADMIN'), adminProfileController.create);
+  router.get('/admin/profile/me', authenticate, requireRoles('ADMIN'), adminProfileController.getOwn);
+  router.put('/admin/profile/me', authenticate, requireRoles('ADMIN'), adminProfileController.update);
+  router.delete('/admin/profile/me', authenticate, requireRoles('ADMIN'), adminProfileController.deactivate);
+  router.get('/admin/profile/:adminId', authenticate, requireRoles('ADMIN'), adminProfileController.getByAdminId);
   router.get('/admin/complaints', authenticate, requireRoles('ADMIN'), adminController.listComplaints);
   router.put('/admin/complaints/:id', authenticate, requireRoles('ADMIN'), adminController.updateComplaint);
   router.get('/admin/dashboard', authenticate, requireRoles('ADMIN'), adminController.getDashboard);

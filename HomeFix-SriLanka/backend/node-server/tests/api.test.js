@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { createApp } from '../src/app.js';
 
@@ -9,6 +12,8 @@ function createFakeRepositories() {
   const passwordResets = [];
   const favourites = [];
   const audits = [];
+  const uploads = [];
+  let rejectUploadInsert = false;
   let seq = 1;
 
   return {
@@ -17,6 +22,10 @@ function createFakeRepositories() {
     passwordResets,
     favourites,
     audits,
+    uploads,
+    setUploadInsertFailure(value) {
+      rejectUploadInsert = value;
+    },
     repositories: {
       userRepository: {
         async findActiveById(id) {
@@ -96,6 +105,23 @@ function createFakeRepositories() {
         async findApprovedByIds(ids) {
           return providers.filter((p) => ids.includes(String(p._id)) && p.verificationStatus === 'APPROVED');
         },
+        async findApprovedWithPortfolioUrl(url) {
+          return providers.find((p) => p.verificationStatus === 'APPROVED' && p.portfolioUrls?.includes(url)) || null;
+        },
+        async findByUserId(userId) {
+          return providers.find((p) => p.userId === String(userId)) || null;
+        },
+        async insert(doc) {
+          const created = { ...doc, _id: `507f1f77bcf86cd7994390${String(seq++).padStart(2, '0')}` };
+          providers.push(created);
+          return created;
+        },
+        async updateVerification(id, patch) {
+          const provider = providers.find((item) => String(item._id) === String(id));
+          if (!provider) return null;
+          Object.assign(provider, patch);
+          return provider;
+        },
         async deactivateByUserId(userId) {
           const prov = providers.find((p) => p.userId === String(userId));
           if (prov) prov.verificationStatus = 'DEACTIVATED';
@@ -103,8 +129,30 @@ function createFakeRepositories() {
         async countAll() { return providers.length; },
       },
       requestRepository: {
+        async findByBookingId() { return null; },
+        async findByPhotoUrl() { return null; },
         async countAll() { return 0; },
         async countBooked() { return 0; },
+      },
+      notificationRepository: {
+        async listForUser() { return []; },
+        async findByIdForUser() { return null; },
+        async markReadForUser() { return null; },
+      },
+      uploadRepository: {
+        async insert(doc) {
+          if (rejectUploadInsert) throw new Error('Synthetic upload metadata failure');
+          const created = { ...doc, _id: `507f1f77bcf86cd7994390${String(seq++).padStart(2, '0')}` };
+          uploads.push(created);
+          return created;
+        },
+        async findById(id) {
+          return uploads.find((upload) => String(upload._id) === String(id)) || null;
+        },
+        async findByUrl(url) {
+          const match = /^\/api\/uploads\/([a-f\d]{24})$/i.exec(String(url));
+          return match ? this.findById(match[1]) : null;
+        },
       },
       quotationRepository: {},
       reviewRepository: {},
@@ -116,11 +164,51 @@ function createFakeRepositories() {
           audits.push({ actorId: String(actorId), action, targetType, targetId: String(targetId), reason });
         },
       },
+      adminProfileRepository: {
+        async findByUserId(userId) {
+          return users.find((user) => String(user._id) === String(userId) && user.role === 'ADMIN' && user.adminProfile) || null;
+        },
+        async findByAdminId(adminId) {
+          return users.find((user) => String(user._id) === String(adminId) && user.role === 'ADMIN' && user.adminProfile) || null;
+        },
+        async create(userId, input) {
+          const user = users.find((item) => String(item._id) === String(userId) && item.role === 'ADMIN');
+          if (!user || user.adminProfile) return null;
+          const now = new Date();
+          user.adminProfile = {
+            id: `admin-profile-${seq++}`,
+            ...input,
+            status: 'ACTIVE',
+            createdAt: now,
+            updatedAt: now,
+          };
+          return user;
+        },
+        async update(userId, patch) {
+          const user = users.find(
+            (item) => String(item._id) === String(userId) && item.role === 'ADMIN' && item.adminProfile?.status === 'ACTIVE',
+          );
+          if (!user) return null;
+          Object.assign(user.adminProfile, patch, { updatedAt: new Date() });
+          return user;
+        },
+        async deactivate(userId) {
+          const user = users.find((item) => String(item._id) === String(userId) && item.role === 'ADMIN');
+          if (!user?.adminProfile) return 'not-found';
+          if (user.adminProfile.status === 'DEACTIVATED') return 'already-deactivated';
+          const activeProfiles = users.filter(
+            (item) => item.role === 'ADMIN' && item.adminProfile?.status === 'ACTIVE',
+          );
+          if (activeProfiles.length <= 1) return 'last-active-admin';
+          user.adminProfile.status = 'DEACTIVATED';
+          return 'deactivated';
+        },
+      },
     },
   };
 }
 
-async function startTestServer(rateLimitOptions) {
+async function startTestServer(rateLimitOptions, uploadDirectory) {
   const logs = [];
   const errorLogs = [];
   const fake = createFakeRepositories();
@@ -150,6 +238,7 @@ async function startTestServer(rateLimitOptions) {
       jwtTtlSeconds: 3600,
       frontendOrigin: 'http://localhost:5173',
       exposeDevResetToken: true,
+      uploadDirectory,
     },
     repositories: fake.repositories,
     ping: async () => ({ ok: 1 }),
@@ -231,6 +320,18 @@ test('API enforces correlation IDs, health check, role access control, and rate 
     });
     assert.equal(customerProviderProfile.status, 403);
 
+    const customerUnknownBookingMessages = await fetch(
+      `${baseUrl}/api/bookings/unknown-booking/messages`,
+      { headers: { Authorization: `Bearer ${customerToken}` } },
+    );
+    assert.equal(customerUnknownBookingMessages.status, 404);
+
+    const notificationsRes = await fetch(`${baseUrl}/api/notifications`, {
+      headers: { Authorization: `Bearer ${customerToken}` },
+    });
+    assert.equal(notificationsRes.status, 200);
+    assert.deepEqual((await notificationsRes.json()).data.notifications, []);
+
     const providerRegRes = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -247,6 +348,15 @@ test('API enforces correlation IDs, health check, role access control, and rate 
       headers: { Authorization: `Bearer ${providerToken}` },
     });
     assert.equal(providerCustomerEndpoint.status, 403);
+    const providerDraftEndpoint = await fetch(`${baseUrl}/api/requests/drafts`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${providerToken}`,
+      },
+      body: JSON.stringify({}),
+    });
+    assert.equal(providerDraftEndpoint.status, 403);
 
     const adminLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
@@ -255,6 +365,76 @@ test('API enforces correlation IDs, health check, role access control, and rate 
     });
     assert.equal(adminLoginRes.status, 200);
     const adminToken = (await adminLoginRes.json()).data.accessToken;
+
+    const createAdminProfile = await fetch(`${baseUrl}/api/admin/profile`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        fullName: 'HomeFix Admin',
+        jobTitle: 'Platform Administrator',
+        department: 'Operations',
+      }),
+    });
+    assert.equal(createAdminProfile.status, 201);
+    const createdProfile = (await createAdminProfile.json()).data;
+    assert.equal(createdProfile.account.role, 'ADMIN');
+    assert.equal(createdProfile.fullName, 'HomeFix Admin');
+    assert.equal('passwordHash' in createdProfile.account, false);
+
+    const customerAdminProfile = await fetch(`${baseUrl}/api/admin/profile/me`, {
+      headers: { Authorization: `Bearer ${customerToken}` },
+    });
+    assert.equal(customerAdminProfile.status, 403);
+
+    const getAdminProfile = await fetch(`${baseUrl}/api/admin/profile/me`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(getAdminProfile.status, 200);
+
+    const getAdminProfileById = await fetch(
+      `${baseUrl}/api/admin/profile/${createdProfile.userId}`,
+      { headers: { Authorization: `Bearer ${adminToken}` } },
+    );
+    assert.equal(getAdminProfileById.status, 200);
+
+    const updateAdminProfile = await fetch(`${baseUrl}/api/admin/profile/me`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ displayName: 'HomeFix Admin' }),
+    });
+    assert.equal(updateAdminProfile.status, 200);
+
+    const duplicateAdminProfile = await fetch(`${baseUrl}/api/admin/profile`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ fullName: 'Duplicate Admin' }),
+    });
+    assert.equal(duplicateAdminProfile.status, 409);
+
+    const invalidAdminProfileUpdate = await fetch(`${baseUrl}/api/admin/profile/me`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ role: 'CUSTOMER' }),
+    });
+    assert.equal(invalidAdminProfileUpdate.status, 400);
+
+    const deactivateLastAdminProfile = await fetch(`${baseUrl}/api/admin/profile/me`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(deactivateLastAdminProfile.status, 409);
 
     const adminDashRes = await fetch(`${baseUrl}/api/admin/dashboard`, {
       headers: { Authorization: `Bearer ${adminToken}` },
@@ -450,5 +630,196 @@ test('Step 2 supports savedLocations, favourites, password reset, and account de
     assert.equal(serializedLogs.includes('NewSamanPassword99'), false);
   } finally {
     server.close();
+  }
+});
+
+test('uploads validate content and size and restrict private media access', async () => {
+  const uploadDirectory = await mkdtemp(path.join(tmpdir(), 'homefix-uploads-'));
+  const { server, baseUrl, fake } = await startTestServer(
+    { maxAttempts: 20, windowMs: 60_000 },
+    uploadDirectory,
+  );
+
+  try {
+    const register = async (email, role) => {
+      const response = await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          password: 'UploadPassword123',
+          role,
+          termsAccepted: true,
+        }),
+      });
+      assert.equal(response.status, 201);
+      return (await response.json()).data.accessToken;
+    };
+    const upload = (token, endpoint, content, type, name) => {
+      const form = new FormData();
+      form.append('file', new Blob([content], { type }), name);
+      return fetch(`${baseUrl}${endpoint}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+    };
+
+    const customerToken = await register('upload-customer@homefix.lk', 'CUSTOMER');
+    const customerImage = await upload(
+      customerToken,
+      '/api/uploads/request-photos',
+      Buffer.from([0xff, 0xd8, 0xff, 0x00]),
+      'image/jpeg',
+      'house.jpg',
+    );
+    assert.equal(customerImage.status, 201, await customerImage.clone().text());
+    const imageData = (await customerImage.json()).data;
+    assert.equal(imageData.contentType, 'image/jpeg');
+
+    const ownImage = await fetch(`${baseUrl}${imageData.url}`, {
+      headers: { Authorization: `Bearer ${customerToken}` },
+    });
+    assert.equal(ownImage.status, 200);
+    assert.equal(ownImage.headers.get('cache-control'), 'private, no-store');
+    assert.deepEqual(Buffer.from(await ownImage.arrayBuffer()), Buffer.from([0xff, 0xd8, 0xff, 0x00]));
+
+    const maxSizePng = Buffer.alloc(5 * 1024 * 1024);
+    maxSizePng.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const maxSizeImage = await upload(
+      customerToken,
+      '/api/uploads/request-photos',
+      maxSizePng,
+      'image/png',
+      'max-size.png',
+    );
+    assert.equal(maxSizeImage.status, 201);
+    assert.equal((await maxSizeImage.json()).data.size, 5 * 1024 * 1024);
+
+    const anonymousImage = await fetch(`${baseUrl}${imageData.url}`);
+    assert.equal(anonymousImage.status, 403);
+    const wrongRole = await upload(
+      customerToken,
+      '/api/uploads/portfolio',
+      Buffer.from([0xff, 0xd8, 0xff]),
+      'image/jpeg',
+      'portfolio.jpg',
+    );
+    assert.equal(wrongRole.status, 403);
+
+    const invalidContent = await upload(
+      customerToken,
+      '/api/uploads/request-photos',
+      Buffer.from('not an image'),
+      'image/jpeg',
+      'fake.jpg',
+    );
+    assert.equal(invalidContent.status, 400);
+    assert.equal(fake.uploads.length, 2);
+
+    const oversized = await upload(
+      customerToken,
+      '/api/uploads/request-photos',
+      Buffer.alloc(5 * 1024 * 1024 + 1, 0x00),
+      'image/png',
+      'large.png',
+    );
+    assert.equal(oversized.status, 413);
+    assert.equal(fake.uploads.length, 2);
+
+    const filesBeforeMetadataFailure = await readdir(uploadDirectory);
+    fake.setUploadInsertFailure(true);
+    const metadataFailure = await upload(
+      customerToken,
+      '/api/uploads/request-photos',
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      'image/png',
+      'valid.png',
+    );
+    fake.setUploadInsertFailure(false);
+    assert.equal(metadataFailure.status, 500);
+    assert.equal(fake.uploads.length, 2);
+    assert.deepEqual(await readdir(uploadDirectory), filesBeforeMetadataFailure);
+    assert.deepEqual(await readdir(path.join(uploadDirectory, '.staging')), []);
+
+    const providerToken = await register('upload-provider@homefix.lk', 'PROVIDER');
+    const evidence = await upload(
+      providerToken,
+      '/api/uploads/verification-evidence',
+      Buffer.from('%PDF-1.7\n'),
+      'application/pdf',
+      'verification.pdf',
+    );
+    assert.equal(evidence.status, 201);
+    const evidenceData = (await evidence.json()).data;
+    const privateEvidence = await fetch(`${baseUrl}${evidenceData.url}`, {
+      headers: { Authorization: `Bearer ${providerToken}` },
+    });
+    assert.equal(privateEvidence.status, 200);
+    assert.equal(privateEvidence.headers.get('cache-control'), 'private, no-store');
+    assert.equal(privateEvidence.headers.get('content-disposition'), 'attachment');
+
+    const otherAccountEvidence = await fetch(`${baseUrl}${evidenceData.url}`, {
+      headers: { Authorization: `Bearer ${customerToken}` },
+    });
+    assert.equal(otherAccountEvidence.status, 403);
+
+    const portfolio = await upload(
+      providerToken,
+      '/api/uploads/portfolio',
+      Buffer.from([0xff, 0xd8, 0xff, 0x01]),
+      'image/jpeg',
+      'work.jpg',
+    );
+    assert.equal(portfolio.status, 201);
+    const portfolioData = (await portfolio.json()).data;
+    const profileResponse = await fetch(`${baseUrl}/api/providers/profile`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${providerToken}`,
+      },
+      body: JSON.stringify({
+        businessName: 'Upload Test Services',
+        description: 'Provider profile used to validate portfolio media.',
+        categoryIds: ['cat-1'],
+        serviceAreas: ['Colombo 05'],
+        portfolioUrls: [portfolioData.url],
+        verificationEvidenceUrls: [evidenceData.url],
+      }),
+    });
+    assert.equal(profileResponse.status, 201);
+    const profile = (await profileResponse.json()).data;
+
+    const adminLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@homefix.lk', password: 'AdminPassword123' }),
+    });
+    const adminToken = (await adminLogin.json()).data.accessToken;
+    const approveProfile = await fetch(`${baseUrl}/api/admin/providers/${profile.id}/verification`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ status: 'APPROVED', reason: 'Upload test approval' }),
+    });
+    assert.equal(approveProfile.status, 200);
+
+    const publicPortfolio = await fetch(`${baseUrl}${portfolioData.url}`);
+    assert.equal(publicPortfolio.status, 200);
+    assert.equal(publicPortfolio.headers.get('cache-control'), 'public, max-age=3600');
+    const publicProfileResponse = await fetch(`${baseUrl}/api/providers/${profile.id}`);
+    const publicProfile = (await publicProfileResponse.json()).data;
+    assert.equal('verificationEvidenceUrls' in publicProfile, false);
+
+    const adminEvidence = await fetch(`${baseUrl}${evidenceData.url}`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(adminEvidence.status, 200);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    await rm(uploadDirectory, { recursive: true, force: true });
   }
 });

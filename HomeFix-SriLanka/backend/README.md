@@ -1,6 +1,6 @@
 # HomeFix Backend
 
-The JavaScript backend is in [node-server](./node-server/README.md) and uses Node.js, Express, and MongoDB. It shares the current `homefix` Atlas database collections and API response format. The Java Spring Boot backend remains in [java-server](./java-server/README.md) as a fallback during the switch. The TypeScript admin-profile module in `src/admin-profile` is an older isolated module; it is not the active REST API.
+The JavaScript backend is in [node-server](./node-server/README.md) and uses Node.js, Express, and MongoDB. It shares the current `homefix` Atlas database collections and API response format. Admin profiles are integrated into the MongoDB `users` collection and exposed by the Node API; there is no separate Prisma/SQL profile service. The Java Spring Boot backend remains in [java-server](./java-server/README.md) as a fallback during the switch.
 
 ## Switching to Node.js
 

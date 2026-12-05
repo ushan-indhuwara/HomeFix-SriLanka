@@ -5,7 +5,7 @@ import { parseUrls, requireText } from '../utils/validators.js';
 const TARGET_TYPES = ['BOOKING', 'REVIEW', 'PROVIDER', 'ACCOUNT'];
 const ADMIN_STATUSES = ['INVESTIGATING', 'RESOLVED', 'DISMISSED'];
 
-export function createComplaintService({ complaintRepository, auditRepository }) {
+export function createComplaintService({ complaintRepository, auditRepository, notificationService }) {
   async function createComplaint(userId, body) {
     const targetType = String(body.targetType || '').toUpperCase();
     if (!TARGET_TYPES.includes(targetType)) {
@@ -58,8 +58,19 @@ export function createComplaintService({ complaintRepository, auditRepository })
       history,
       updatedAt: now,
     });
+    if (!updated) throw fail(404, 'Complaint not found');
 
     await auditRepository.record(actorId, `COMPLAINT_${status}`, 'COMPLAINT', existing._id, reason);
+    if (['RESOLVED', 'DISMISSED'].includes(status)) {
+      await notificationService.notify({
+        userId: updated.reporterId,
+        type: 'COMPLAINT_OUTCOME',
+        title: 'Complaint decision recorded',
+        message: status === 'RESOLVED' ? 'Your complaint has been resolved.' : 'Your complaint has been dismissed.',
+        referenceType: 'COMPLAINT',
+        referenceId: existing._id,
+      });
+    }
     return sid(updated);
   }
 

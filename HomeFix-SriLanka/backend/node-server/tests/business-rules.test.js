@@ -138,7 +138,18 @@ test('bookingService enforces valid provider/customer status transitions (BR-05)
     },
   };
 
-  const bookingService = createBookingService({ requestRepository, providerRepository });
+  const bookingNotifications = [];
+  const bookingService = createBookingService({
+    requestRepository,
+    providerRepository,
+    notificationService: {
+      async notify(notification) {
+        bookingNotifications.push(notification);
+        return true;
+      },
+      reportFailure() {},
+    },
+  });
 
   await assert.rejects(
     () =>
@@ -157,6 +168,8 @@ test('bookingService enforces valid provider/customer status transitions (BR-05)
   );
   assert.equal(scheduled.status, 'SCHEDULED');
   assert.equal(scheduled.history.length, 1);
+  assert.equal(bookingNotifications[0].type, 'BOOKING_STATUS_CHANGED');
+  assert.equal(bookingNotifications[0].userId, 'cust-1');
 });
 
 test('reviewService rejects reviews for incomplete bookings (BR-04)', async () => {

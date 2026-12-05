@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 export function loadConfig(env = process.env) {
   const port = Number(env.PORT || 8080);
   const dbName = env.MONGODB_DB_NAME || 'homefix';
@@ -33,6 +35,7 @@ export function loadConfig(env = process.env) {
     port,
     mongodbUri: env.MONGODB_URI,
     dbName,
+    uploadDirectory: path.resolve(env.HOMEFIX_UPLOAD_DIR || 'private-uploads'),
     jwtKey,
     jwtTtlSeconds,
     frontendOrigin: env.HOMEFIX_FRONTEND_ORIGIN || 'http://localhost:5173',

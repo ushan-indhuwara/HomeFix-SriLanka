@@ -26,7 +26,7 @@ export function publicBooking(requestDoc) {
   };
 }
 
-export function createBookingService({ requestRepository, providerRepository }) {
+export function createBookingService({ requestRepository, providerRepository, notificationService }) {
   async function listMine(user) {
     let list;
     if (user.role === 'CUSTOMER') {
@@ -88,6 +88,19 @@ export function createBookingService({ requestRepository, providerRepository }) 
     }
 
     const updated = await requestRepository.findById(request._id);
+    try {
+      const recipientProvider = isCustomer ? await providerRepository.findById(booking.providerId) : null;
+      await notificationService.notify({
+        userId: isCustomer ? recipientProvider?.userId : booking.customerId,
+        type: 'BOOKING_STATUS_CHANGED',
+        title: 'Booking status updated',
+        message: `The booking status changed to ${status}.`,
+        referenceType: 'BOOKING',
+        referenceId: booking.id,
+      });
+    } catch (error) {
+      notificationService.reportFailure(error, 'BOOKING_STATUS_CHANGED');
+    }
     return publicBooking(updated);
   }
 

@@ -10,8 +10,11 @@ import { createAuthService } from '../services/auth.service.js';
 import { createProviderService } from '../services/provider.service.js';
 
 const config = loadConfig();
-if (config.dbName !== 'homefix_test') {
-  throw new Error('Refusing to seed accounts unless MONGODB_DB_NAME is homefix_test.');
+const allowMainDatabase = String(process.env.HOMEFIX_ALLOW_MAIN_DATABASE_TEST_SEED).toLowerCase() === 'true';
+if (config.dbName !== 'homefix_test' && !(config.dbName === 'homefix' && allowMainDatabase)) {
+  throw new Error(
+    'Refusing to seed accounts. Use homefix_test, or explicitly set HOMEFIX_ALLOW_MAIN_DATABASE_TEST_SEED=true for homefix.',
+  );
 }
 
 const db = await connectDatabase(config.mongodbUri, config.dbName);

@@ -1,4 +1,29 @@
 import { idOf } from '../utils/validators.js';
+import { OPEN_REQUEST_TTL_MS } from '../constants/marketplace.js';
+
+const QUOTABLE_STATUSES = ['OPEN', 'QUOTED'];
+
+function availableExpiryFilter(now) {
+  const legacyCutoff = new Date(now.getTime() - OPEN_REQUEST_TTL_MS);
+  return {
+    $or: [
+      { expiresAt: { $gt: now } },
+      { expiresAt: { $exists: false }, createdAt: { $gt: legacyCutoff } },
+      { expiresAt: null, createdAt: { $gt: legacyCutoff } },
+    ],
+  };
+}
+
+function dueExpiryFilter(now) {
+  const legacyCutoff = new Date(now.getTime() - OPEN_REQUEST_TTL_MS);
+  return {
+    $or: [
+      { expiresAt: { $type: 'date', $lte: now } },
+      { expiresAt: { $exists: false }, createdAt: { $lte: legacyCutoff } },
+      { expiresAt: null, createdAt: { $lte: legacyCutoff } },
+    ],
+  };
+}
 
 export function createRequestRepository(requests) {
   return {
@@ -6,20 +31,60 @@ export function createRequestRepository(requests) {
       const result = await requests.insertOne(doc);
       return { ...doc, _id: result.insertedId };
     },
+    findDraftOwned(id, customerId) {
+      const _id = idOf(id);
+      if (!_id) return Promise.resolve(null);
+      return requests.findOne({ _id, customerId: String(customerId), status: 'DRAFT' });
+    },
+    updateDraftOwned(id, customerId, patch, now) {
+      const _id = idOf(id);
+      if (!_id) return Promise.resolve(null);
+      return requests.findOneAndUpdate(
+        { _id, customerId: String(customerId), status: 'DRAFT' },
+        { $set: { ...patch, updatedAt: now } },
+        { returnDocument: 'after' },
+      );
+    },
+    publishDraftOwned(id, customerId, fields) {
+      const _id = idOf(id);
+      if (!_id) return Promise.resolve(null);
+      return requests.findOneAndUpdate(
+        { _id, customerId: String(customerId), status: 'DRAFT' },
+        { $set: fields },
+        { returnDocument: 'after' },
+      );
+    },
     findById(id) {
       const _id = idOf(id);
       if (!_id) return Promise.resolve(null);
       return requests.findOne({ _id });
     },
-    findOpenById(id) {
-      const _id = idOf(id);
-      if (!_id) return Promise.resolve(null);
-      return requests.findOne({ _id, status: 'OPEN' });
+    findByPhotoUrl(url) {
+      return requests.findOne({ photoUrls: String(url) });
     },
-    findOpenOwned(id, customerId) {
+    findAvailableForQuotation(id, now = new Date()) {
       const _id = idOf(id);
       if (!_id) return Promise.resolve(null);
-      return requests.findOne({ _id, customerId: String(customerId), status: 'OPEN' });
+      return requests.findOne({
+        _id,
+        status: { $in: QUOTABLE_STATUSES },
+        ...availableExpiryFilter(now),
+      });
+    },
+    cancelAvailableOwned(id, customerId, reason, now) {
+      const _id = idOf(id);
+      if (!_id) return Promise.resolve(null);
+      return requests.findOneAndUpdate(
+        {
+          _id,
+          customerId: String(customerId),
+          status: { $in: QUOTABLE_STATUSES },
+          booking: null,
+          ...availableExpiryFilter(now),
+        },
+        { $set: { status: 'CANCELLED', cancellationReason: reason, updatedAt: now } },
+        { returnDocument: 'after' },
+      );
     },
     findOwnedById(id, customerId) {
       const _id = idOf(id);
@@ -29,30 +94,52 @@ export function createRequestRepository(requests) {
     listByCustomer(customerId) {
       return requests.find({ customerId: String(customerId) }).sort({ createdAt: -1 }).toArray();
     },
-    listOpenMatchingProvider(categoryIds, serviceAreas) {
+    listOpenMatchingProvider(categoryIds, serviceAreas, now = new Date()) {
       return requests
         .find({
-          status: 'OPEN',
+          status: { $in: QUOTABLE_STATUSES },
           categoryId: { $in: categoryIds },
           area: { $in: serviceAreas },
+          ...availableExpiryFilter(now),
         })
         .sort({ createdAt: -1 })
         .toArray();
     },
-    cancelOpen(id, reason) {
-      return requests.updateOne(
-        { _id: idOf(id) },
-        { $set: { status: 'CLOSED', cancellationReason: reason, updatedAt: new Date() } },
+    markQuoted(id, now = new Date()) {
+      const _id = idOf(id);
+      if (!_id) return Promise.resolve(null);
+      return requests.findOneAndUpdate(
+        { _id, status: { $in: QUOTABLE_STATUSES }, ...availableExpiryFilter(now) },
+        { $set: { status: 'QUOTED', updatedAt: now } },
+        { returnDocument: 'after' },
       );
     },
     bookAtomically(requestId, customerId, quotationId, booking, now) {
       const _id = idOf(requestId);
       if (!_id) return Promise.resolve(null);
       return requests.findOneAndUpdate(
-        { _id, customerId: String(customerId), status: 'OPEN', booking: null },
+        {
+          _id,
+          customerId: String(customerId),
+          status: { $in: QUOTABLE_STATUSES },
+          booking: null,
+          ...availableExpiryFilter(now),
+        },
         { $set: { status: 'BOOKED', acceptedQuotationId: String(quotationId), booking, updatedAt: now } },
         { returnDocument: 'after' },
       );
+    },
+    async expireDue(now = new Date()) {
+      const filter = {
+        status: { $in: QUOTABLE_STATUSES },
+        ...dueExpiryFilter(now),
+      };
+      const due = await requests.find(filter, { projection: { _id: 1 } }).toArray();
+      const result = await requests.updateMany(
+        filter,
+        { $set: { status: 'EXPIRED', updatedAt: now } },
+      );
+      return { requestIds: due.map((request) => String(request._id)), modifiedCount: result.modifiedCount };
     },
     listBookingsForCustomer(customerId) {
       return requests

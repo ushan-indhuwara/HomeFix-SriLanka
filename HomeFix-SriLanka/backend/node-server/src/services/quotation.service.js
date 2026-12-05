@@ -8,9 +8,11 @@ export function createQuotationService({
   quotationRepository,
   requestRepository,
   providerRepository,
+  notificationService,
 }) {
   async function submitOrRevise(userId, requestId, body) {
-    const request = await requestRepository.findOpenById(requestId);
+    const now = new Date();
+    const request = await requestRepository.findAvailableForQuotation(requestId, now);
     const provider = await providerRepository.findApprovedByUserId(userId);
     if (
       !request ||
@@ -26,7 +28,6 @@ export function createQuotationService({
       throw fail(400, 'priceLkr must be at least 1');
     }
 
-    const now = new Date();
     const input = {
       priceLkr,
       workScope: requireText(body.workScope, 3000, 'workScope'),
@@ -72,6 +73,20 @@ export function createQuotationService({
       Object.assign(quotation, input, { status: 'ACTIVE', updatedAt: now });
       await quotationRepository.replaceById(quotation._id, quotation);
     }
+
+    const quotedRequest = await requestRepository.markQuoted(rid, now);
+    if (!quotedRequest) {
+      await quotationRepository.withdrawActive(quotation._id, pid);
+      throw fail(409, 'This request is no longer available for quotations');
+    }
+    await notificationService.notify({
+      userId: request.customerId,
+      type: 'QUOTE_RECEIVED',
+      title: 'New quotation received',
+      message: 'A provider has submitted a quotation for your service request.',
+      referenceType: 'REQUEST',
+      referenceId: rid,
+    });
 
     return sid(quotation);
   }
@@ -131,9 +146,17 @@ export function createQuotationService({
       booking,
       now,
     );
-    if (!updatedRequest) throw fail(409, 'Request already closed or booked');
+    if (!updatedRequest) throw fail(409, 'Request is no longer available for booking');
 
     await quotationRepository.settleActiveAfterAccept(quotation.requestId, quotation._id, now);
+    await notificationService.notify({
+      userId: provider.userId,
+      type: 'QUOTE_ACCEPTED',
+      title: 'Quotation accepted',
+      message: 'Your quotation was accepted and a booking was created.',
+      referenceType: 'BOOKING',
+      referenceId: booking.id,
+    });
     return publicBooking(updatedRequest);
   }
 
