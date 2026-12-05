@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 import { api, jsonBody, readSession, saveSession } from './api'
+import SearchResults from './SearchResults.jsx'
+import ProviderProfile from './ProviderProfile.jsx'
+import PublicAuthPage from './PublicAuthPage.jsx'
+import WorkspaceScreens from './WorkspaceScreens.jsx'
 
 const serviceCatalog = [
   { id: 'electrical', name: 'Electrical', icon: 'b7e00', count: '120 providers' },
@@ -49,18 +53,23 @@ function formatProvider(provider, index) {
     rating: Number(provider.ratingAverage || 0).toFixed(1),
     reviews: `${provider.reviewCount || 0} reviews`,
     area: areas || 'Sri Lanka',
+    yearsExperience: provider.yearsExperience,
+    description: provider.description || '',
+    categoryIds: provider.categoryIds || [],
+    serviceAreas: provider.serviceAreas || [],
+    priceFrom: provider.indicativePriceFromLkr,
+    priceTo: provider.indicativePriceToLkr,
+    verificationStatus: provider.verificationStatus,
     initials: (provider.businessName || provider.name || 'HF').slice(0, 2).toUpperCase(),
     tone: avatarTones[index % avatarTones.length],
   }
 }
 
 function App() {
-  const [dbStatus, setDbStatus] = useState('checking')
   const [services, setServices] = useState(serviceCatalog)
   const [professionals, setProfessionals] = useState(fallbackProfessionals)
   const [selectedService, setSelectedService] = useState('')
   const [selectedLocation, setSelectedLocation] = useState('')
-  const [searchMessage, setSearchMessage] = useState('')
   const [session, setSession] = useState(() => readSession())
   const [authMode, setAuthMode] = useState(null)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -69,17 +78,30 @@ function App() {
   })
   const [authError, setAuthError] = useState('')
   const [authLoading, setAuthLoading] = useState(false)
+  const [currentLocation, setCurrentLocation] = useState(() => `${window.location.pathname}${window.location.search}`)
+  const providerId = decodeURIComponent(currentLocation.split('?')[0].split('/')[2] || '')
+  const selectedProviderProfile = professionals.find((person) => String(person.id) === providerId) || fallbackProfessionals.find((person) => String(person.id) === providerId) || professionals[0]
+
+  useEffect(() => {
+    const syncLocation = () => setCurrentLocation(`${window.location.pathname}${window.location.search}`)
+    window.addEventListener('popstate', syncLocation)
+    return () => window.removeEventListener('popstate', syncLocation)
+  }, [])
+
+  function navigate(path) {
+    window.history.pushState({}, '', path)
+    setCurrentLocation(`${window.location.pathname}${window.location.search}`)
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }
 
   useEffect(() => {
     let active = true
     async function loadInitialData() {
       try {
-        const [health, serviceList, providerList] = await Promise.all([
-          api('/health'), api('/services'), api('/providers'),
+        const [serviceList, providerList] = await Promise.all([
+          api('/services'), api('/providers'),
         ])
         if (!active) return
-        const isUp = health?.database === 'UP'
-        setDbStatus(isUp ? 'connected' : 'offline')
         if (Array.isArray(serviceList) && serviceList.length) {
           setServices(serviceList.map((item, index) => ({
             ...item,
@@ -90,36 +112,18 @@ function App() {
         if (Array.isArray(providerList) && providerList.length) {
           setProfessionals(providerList.map(formatProvider))
         }
-      } catch {
-        if (active) setDbStatus('offline')
-      }
+      } catch {}
     }
     loadInitialData()
     return () => { active = false }
   }, [])
 
-  async function handleSearch(event) {
+  function handleSearch(event) {
     event.preventDefault()
-    if (dbStatus !== 'connected') {
-      setSearchMessage('Search is showing sample providers while the backend is offline.')
-      document.querySelector('#providers')?.scrollIntoView({ behavior: 'smooth' })
-      return
-    }
     const params = new URLSearchParams()
     if (selectedService) params.set('categoryId', selectedService)
     if (selectedLocation.trim()) params.set('area', selectedLocation.trim())
-    try {
-      const query = params.toString()
-      const result = await api(`/providers${query ? `?${query}` : ''}`)
-      const rows = Array.isArray(result) ? result : []
-      setProfessionals(rows.map(formatProvider))
-      setSearchMessage(rows.length
-        ? `Found ${rows.length} verified provider(s).`
-        : 'No approved providers matched those filters.')
-      document.querySelector('#providers')?.scrollIntoView({ behavior: 'smooth' })
-    } catch (error) {
-      setSearchMessage(error.message || 'Provider search could not be completed.')
-    }
+    navigate(`/search${params.size ? `?${params}` : ''}`)
   }
 
   async function handleAuthSubmit(event) {
@@ -151,8 +155,8 @@ function App() {
   function openAuth(mode, role = 'CUSTOMER') {
     setAuthError('')
     setAuthForm((current) => ({ ...current, role }))
-    setAuthMode(mode)
     setMenuOpen(false)
+    navigate(mode === 'register' ? (role === 'PROVIDER' ? '/register/provider' : '/register') : '/login')
   }
 
   function handleLogout() {
@@ -166,6 +170,21 @@ function App() {
     if (match) setSelectedService(match.id)
   }
 
+  const routePath = currentLocation.split('?')[0].replace(/\/$/, '') || '/'
+  const isAuthRoute = ['/login', '/register', '/register/provider', '/forgot-password', '/reset-password'].includes(routePath)
+  if (isAuthRoute) {
+    return <PublicAuthPage
+      route={routePath}
+      search={currentLocation.includes('?') ? `?${currentLocation.split('?')[1]}` : ''}
+      onNavigate={navigate}
+      onAuthenticated={(nextSession) => { saveSession(nextSession); setSession(nextSession); navigate('/') }}
+    />
+  }
+
+  if (/^\/(customer|admin)\//.test(routePath) || /^\/provider\/(dashboard|jobs|quotations|bookings|verification|profile|request-details)$/.test(routePath)) {
+    return <WorkspaceScreens route={routePath} onNavigate={navigate} />
+  }
+
   return (
     <div className="site-shell" id="home">
       <header className="header">
@@ -174,11 +193,11 @@ function App() {
         </a>
         <button className="menu-toggle" type="button" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>☰</button>
         <nav className={menuOpen ? 'nav nav-open' : 'nav'} aria-label="Main navigation">
-          <a className="nav-active" href="#home" onClick={() => setMenuOpen(false)}>Home</a>
-          <a href="#services" onClick={() => setMenuOpen(false)}>Services</a>
-          <a href="#how" onClick={() => setMenuOpen(false)}>How it works</a>
-          <a href="#providers" onClick={() => setMenuOpen(false)}>Providers</a>
-          <a href="#contact" onClick={() => setMenuOpen(false)}>Contact</a>
+          <a className={currentLocation === '/' ? 'nav-active' : ''} href="/" onClick={() => { setMenuOpen(false); if (currentLocation !== '/') navigate('/') }}>Home</a>
+          <a href="/#services" onClick={() => setMenuOpen(false)}>Services</a>
+          <a href="/#how" onClick={() => setMenuOpen(false)}>How it works</a>
+          <a href="/#providers" onClick={() => setMenuOpen(false)}>Providers</a>
+          <a href="/#contact" onClick={() => setMenuOpen(false)}>Contact</a>
         </nav>
         <div className="header-actions">
           <div className="language-toggle" aria-label="Language"><button className="selected" type="button">EN</button><button type="button">SI</button></div>
@@ -191,6 +210,23 @@ function App() {
       </header>
 
       <main>
+        {routePath.startsWith('/provider/') && selectedProviderProfile ? (
+          <ProviderProfile provider={selectedProviderProfile} onBack={() => navigate('/search')} onLogin={() => openAuth('login')} />
+        ) : currentLocation.startsWith('/search') ? (
+          <SearchResults
+            services={services}
+            fallbackProfessionals={fallbackProfessionals}
+            initialProfessionals={professionals}
+            searchParams={new URLSearchParams(currentLocation.split('?')[1] || '')}
+            onSearch={(query) => navigate(`/search${query ? `?${query}` : ''}`)}
+            onLogin={() => openAuth('login')}
+            onViewProfile={(provider) => {
+              const profile = professionals.find((person) => String(person.id) === String(provider.id)) || provider
+              setProfessionals((current) => current.some((person) => String(person.id) === String(profile.id)) ? current : [...current, profile])
+              navigate(`/provider/${encodeURIComponent(provider.id)}`)
+            }}
+          />
+        ) : <>
         <section className="hero" aria-labelledby="hero-title">
           <div className="hero-content">
             <div className="trust-badge">{icon('a2b91')} Admin-verified providers <span>·</span> Itemised quotations <span>·</span> Tracked jobs</div>
@@ -207,7 +243,6 @@ function App() {
               <span>{icon('929f7')} Compare quotes</span>
               <span>{icon('04631')} Prices in LKR</span>
             </div>
-            {searchMessage ? <p className="search-notice" role="status">{searchMessage}</p> : null}
           </div>
           <div className="worker-placeholder" aria-label="Worker photo placeholder">{icon('09119')}<span>Worker photo</span></div>
         </section>
@@ -235,10 +270,9 @@ function App() {
               <div className="provider-top"><span className={`avatar ${person.tone}`}>{person.initials}</span><div className="provider-name"><h3>{person.name}</h3><p>{person.role}</p></div></div>
             <div className="provider-rating"><strong>{icon('ea607')} {person.rating}</strong><span>({person.reviews})</span></div>
               <div className="provider-details"><span>{icon('ddfe2')} {person.area}</span><strong>{person.price}</strong></div>
-              <span className="verified-label">{icon('e1dbb')} Verified</span><button className="profile-link" type="button" onClick={() => openAuth('login')}>View profile</button>
+              <span className="verified-label">{icon('e1dbb')} Verified</span><button className="profile-link" type="button" onClick={() => navigate(`/provider/${encodeURIComponent(person.id)}`)}>View profile</button>
             </article>)}</div>
           ) : <p className="provider-notice">No providers found for the selected filters.</p>}
-          {searchMessage ? <p className="provider-notice" role="status">{searchMessage}</p> : null}
         </section>
 
         <section className="trust-section" id="verified">
@@ -247,6 +281,7 @@ function App() {
         </section>
 
         <section className="provider-cta" id="signup"><div className="cta-panel"><div><h2>Are you a skilled worker?</h2><p>Create a professional profile, receive nearby job requests and build a trusted reputation.</p></div><button className="button search-button" type="button" onClick={() => openAuth('register', 'PROVIDER')}>Apply as a provider</button></div></section>
+        </>}
       </main>
 
       <footer className="footer" id="contact">
