@@ -2,225 +2,123 @@ import { useEffect, useState } from 'react'
 import './App.css'
 import { api, jsonBody, readSession, saveSession } from './api'
 
-const stats = [
-  { value: '500+', label: 'Members' },
-  { value: '10K+', label: 'Jobs done' },
-  { value: '15 min', label: 'Avg response' },
-  { value: '4.8 ★', label: 'Rating' },
+const serviceCatalog = [
+  { id: 'electrical', name: 'Electrical', icon: 'b7e00', count: '120 providers' },
+  { id: 'plumbing', name: 'Plumbing', icon: 'd76e2', count: '96 providers' },
+  { id: 'ac-repair', name: 'AC install & repair', icon: '83f54', count: '74 providers' },
+  { id: 'cleaning', name: 'Cleaning', icon: 'ddb28', count: '88 providers' },
+  { id: 'carpentry', name: 'Carpentry', icon: 'c15c2', count: '61 providers' },
+  { id: 'painting', name: 'Painting', icon: 'b8149', count: '57 providers' },
 ]
 
+const serviceIcons = ['b7e00', 'd76e2', '83f54', 'ddb28', 'c15c2', 'b8149']
 const steps = [
-  {
-    number: '1',
-    title: 'Request service',
-    text: 'Tell us the job, your location, and your ideal timeline.',
-  },
-  {
-    number: '2',
-    title: 'Compare quotes',
-    text: 'Review verified professionals and transparent estimates.',
-  },
-  {
-    number: '3',
-    title: 'Book & track',
-    text: 'Choose the right fit and follow your project in real time.',
-  },
-  {
-    number: '4',
-    title: 'Review & pay',
-    text: 'Leave feedback and complete payment once the work is done.',
-  },
+  { title: 'Request service', description: 'Describe the job, add photos, pick a time and location.', icon: '7fd6f' },
+  { title: 'Compare quotes', description: 'Receive itemised quotes with price, scope and availability.', icon: '7a607' },
+  { title: 'Book & track', description: 'Select one quote, then follow status from Scheduled to Completed.', icon: '26b21' },
+  { title: 'Review', description: 'After completion, rate the provider to help others decide.', icon: 'd7fbf' },
 ]
-
-const fallbackServices = [
-  { id: 'electrical', name: 'Electrical', icon: '⚡', tint: 'blue' },
-  { id: 'plumbing', name: 'Plumbing', icon: '🔧', tint: 'cyan' },
-  { id: 'ac-repair', name: 'AC Repair', icon: '❄️', tint: 'sky' },
-  { id: 'cleaning', name: 'Cleaning', icon: '🧼', tint: 'green' },
-  { id: 'painting', name: 'Painting', icon: '🎨', tint: 'purple' },
-]
-
 const fallbackProfessionals = [
-  {
-    id: 'sample-1',
-    name: 'Nimal Perera',
-    role: 'Plumbing specialist',
-    price: 'LKR 1,500',
-    rating: '4.9',
-    badge: 'Top rated',
-    tone: 'rose',
-  },
-  {
-    id: 'sample-2',
-    name: 'Sajith Fernando',
-    role: 'Electrical technician',
-    price: 'LKR 2,200',
-    rating: '4.8',
-    badge: 'Verified',
-    tone: 'gold',
-  },
-  {
-    id: 'sample-3',
-    name: 'Pradeep Silva',
-    role: 'AC installation',
-    price: 'LKR 3,100',
-    rating: '4.7',
-    badge: 'Fast response',
-    tone: 'cyan',
-  },
-  {
-    id: 'sample-4',
-    name: 'Lahiru Wimal',
-    role: 'Painting contractor',
-    price: 'LKR 1,900',
-    rating: '4.9',
-    badge: 'Popular',
-    tone: 'violet',
-  },
+  { id: 'sample-1', name: 'Nimal Perera Electricals', role: 'Electrical · Wiring · Repairs', price: 'Rs. 2,500', rating: '4.8', reviews: '120 reviews', area: 'Colombo, Kandy', initials: 'NP', tone: 'blue' },
+  { id: 'sample-2', name: 'Kasun Plumbing Services', role: 'Plumbing · Leak repair', price: 'Rs. 2,000', rating: '4.7', reviews: '94 reviews', area: 'Nugegoda, Maharagama', initials: 'KP', tone: 'purple' },
+  { id: 'sample-3', name: 'CoolAir Technicians', role: 'AC install & service', price: 'Rs. 3,500', rating: '4.6', reviews: '88 reviews', area: 'Colombo 05', initials: 'CA', tone: 'teal' },
+  { id: 'sample-4', name: 'Lanka Clean Pro', role: 'Home & office cleaning', price: 'Rs. 4,000', rating: '4.5', reviews: '152 reviews', area: 'Galle, Matara', initials: 'LC', tone: 'pink' },
 ]
-
-const checklist = [
-  'A verified badge is only given after identity and trade checks.',
-  'Each professional has customer reviews and recent service history.',
-  'We confirm licensing, experience, and pricing transparency before listing.',
+const verificationPoints = [
+  'Identity and experience evidence reviewed by an administrator',
+  'Decision, reason, reviewer and time are kept in an audit log',
+  'The badge appears only after approval — never before',
+  'Reviews can only be written after a completed booking',
 ]
+const avatarTones = ['blue', 'purple', 'teal', 'pink']
+const icon = (name, className = '') => (
+  <img className={`icon ${className}`} src={`/figma-${name}.svg`} alt="" aria-hidden="true" />
+)
 
-const footerGroups = [
-  {
-    title: 'HomeFix',
-    links: ['About us', 'How it works', 'Careers', 'Press'],
-  },
-  {
-    title: 'Services',
-    links: ['Plumbing', 'Electrical', 'Cleaning', 'Painting'],
-  },
-  {
-    title: 'Company',
-    links: ['FAQs', 'Privacy', 'Terms', 'Contact'],
-  },
-  {
-    title: 'Support',
-    links: ['Help center', 'Trust & safety', 'Partnerships', 'Insurance'],
-  },
-]
-
-const serviceVisuals = [
-  { icon: '⚡', tint: 'blue' },
-  { icon: '🔧', tint: 'cyan' },
-  { icon: '❄️', tint: 'sky' },
-  { icon: '🧼', tint: 'green' },
-  { icon: '🎨', tint: 'purple' },
-]
-
-const avatarTones = ['rose', 'gold', 'cyan', 'violet']
-
-function formatProviderCard(provider, index) {
-  const priceText =
-    provider.indicativePriceFromLkr != null
-      ? `LKR ${Number(provider.indicativePriceFromLkr).toLocaleString()}`
-      : 'Quote on request'
+function formatProvider(provider, index) {
   const areas = Array.isArray(provider.serviceAreas) ? provider.serviceAreas.join(', ') : ''
+  const trade = provider.category?.name || provider.categoryName || provider.serviceName || provider.description || 'Verified home service professional'
+  const price = provider.indicativePriceFromLkr != null
+    ? `Rs. ${Number(provider.indicativePriceFromLkr).toLocaleString()}`
+    : 'Quote on request'
   return {
     id: provider.id,
-    name: provider.businessName,
-    role: areas ? `${areas}${provider.yearsExperience ? ` • ${provider.yearsExperience} yrs` : ''}` : provider.description,
-    price: priceText,
+    name: provider.businessName || provider.name || 'Home service professional',
+    role: trade,
+    price,
     rating: Number(provider.ratingAverage || 0).toFixed(1),
-    badge: 'Verified',
+    reviews: `${provider.reviewCount || 0} reviews`,
+    area: areas || 'Sri Lanka',
+    initials: (provider.businessName || provider.name || 'HF').slice(0, 2).toUpperCase(),
     tone: avatarTones[index % avatarTones.length],
   }
 }
 
 function App() {
   const [dbStatus, setDbStatus] = useState('checking')
-  const [services, setServices] = useState(fallbackServices)
+  const [services, setServices] = useState(serviceCatalog)
   const [professionals, setProfessionals] = useState(fallbackProfessionals)
-  const [usingLiveData, setUsingLiveData] = useState(false)
   const [selectedService, setSelectedService] = useState('')
   const [selectedLocation, setSelectedLocation] = useState('')
-  const [selectedAvailability, setSelectedAvailability] = useState('')
   const [searchMessage, setSearchMessage] = useState('')
   const [session, setSession] = useState(() => readSession())
   const [authMode, setAuthMode] = useState(null)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [authForm, setAuthForm] = useState({
-    email: '',
-    password: '',
-    displayName: '',
-    phoneNumber: '',
-    role: 'CUSTOMER',
-    termsAccepted: false,
+    email: '', password: '', displayName: '', phoneNumber: '', role: 'CUSTOMER', termsAccepted: false,
   })
   const [authError, setAuthError] = useState('')
   const [authLoading, setAuthLoading] = useState(false)
 
   useEffect(() => {
     let active = true
-
     async function loadInitialData() {
       try {
         const [health, serviceList, providerList] = await Promise.all([
-          api('/health'),
-          api('/services'),
-          api('/providers'),
+          api('/health'), api('/services'), api('/providers'),
         ])
         if (!active) return
-
         const isUp = health?.database === 'UP'
         setDbStatus(isUp ? 'connected' : 'offline')
-
-        if (Array.isArray(serviceList) && serviceList.length > 0) {
-          setServices(
-            serviceList.map((item, idx) => ({
-              id: item.id,
-              name: item.name,
-              ...serviceVisuals[idx % serviceVisuals.length],
-            })),
-          )
+        if (Array.isArray(serviceList) && serviceList.length) {
+          setServices(serviceList.map((item, index) => ({
+            ...item,
+            icon: serviceIcons[index % serviceIcons.length],
+            count: 'Verified providers',
+          })))
         }
-
-        if (Array.isArray(providerList) && providerList.length > 0) {
-          setProfessionals(providerList.map(formatProviderCard))
-          setUsingLiveData(true)
-        } else if (isUp) {
-          setUsingLiveData(true)
-          setSearchMessage('Database connected. No approved providers in the database yet (showing sample cards).')
+        if (Array.isArray(providerList) && providerList.length) {
+          setProfessionals(providerList.map(formatProvider))
         }
       } catch {
-        if (!active) return
-        setDbStatus('offline')
+        if (active) setDbStatus('offline')
       }
     }
-
     loadInitialData()
-    return () => {
-      active = false
-    }
+    return () => { active = false }
   }, [])
 
   async function handleSearch(event) {
     event.preventDefault()
     if (dbStatus !== 'connected') {
-      setSearchMessage('Start the backend server on port 8080 to search live MongoDB records.')
+      setSearchMessage('Search is showing sample providers while the backend is offline.')
+      document.querySelector('#providers')?.scrollIntoView({ behavior: 'smooth' })
       return
     }
-
     const params = new URLSearchParams()
     if (selectedService) params.set('categoryId', selectedService)
-    if (selectedLocation) params.set('area', selectedLocation)
-    if (selectedAvailability) params.set('availability', selectedAvailability)
-
+    if (selectedLocation.trim()) params.set('area', selectedLocation.trim())
     try {
       const query = params.toString()
-      const results = await api(`/providers${query ? `?${query}` : ''}`)
-      if (Array.isArray(results) && results.length > 0) {
-        setProfessionals(results.map(formatProviderCard))
-        setSearchMessage(`Found ${results.length} verified provider(s) from MongoDB.`)
-      } else {
-        setProfessionals([])
-        setSearchMessage('No approved providers matched that filter in MongoDB.')
-      }
+      const result = await api(`/providers${query ? `?${query}` : ''}`)
+      const rows = Array.isArray(result) ? result : []
+      setProfessionals(rows.map(formatProvider))
+      setSearchMessage(rows.length
+        ? `Found ${rows.length} verified provider(s).`
+        : 'No approved providers matched those filters.')
+      document.querySelector('#providers')?.scrollIntoView({ behavior: 'smooth' })
     } catch (error) {
-      setSearchMessage(error.message)
+      setSearchMessage(error.message || 'Provider search could not be completed.')
     }
   }
 
@@ -230,36 +128,19 @@ function App() {
     setAuthLoading(true)
     try {
       const path = authMode === 'register' ? '/auth/register' : '/auth/login'
-      const payload =
-        authMode === 'register'
-          ? {
-              email: authForm.email,
-              password: authForm.password,
-              role: authForm.role,
-              displayName: authForm.displayName || undefined,
-              phoneNumber: authForm.phoneNumber || undefined,
-              termsAccepted: authForm.termsAccepted,
-              termsVersion: 'v1.0',
-            }
-          : {
-              email: authForm.email,
-              password: authForm.password,
-            }
-      const nextSession = await api(path, {
-        method: 'POST',
-        body: jsonBody(payload),
-      })
+      const payload = authMode === 'register'
+        ? {
+            email: authForm.email, password: authForm.password, role: authForm.role,
+            displayName: authForm.displayName || undefined,
+            phoneNumber: authForm.phoneNumber || undefined,
+            termsAccepted: authForm.termsAccepted, termsVersion: 'v1.0',
+          }
+        : { email: authForm.email, password: authForm.password }
+      const nextSession = await api(path, { method: 'POST', body: jsonBody(payload) })
       saveSession(nextSession)
       setSession(nextSession)
       setAuthMode(null)
-      setAuthForm({
-        email: '',
-        password: '',
-        displayName: '',
-        phoneNumber: '',
-        role: 'CUSTOMER',
-        termsAccepted: false,
-      })
+      setAuthForm({ email: '', password: '', displayName: '', phoneNumber: '', role: 'CUSTOMER', termsAccepted: false })
     } catch (error) {
       setAuthError(error.message)
     } finally {
@@ -267,358 +148,130 @@ function App() {
     }
   }
 
+  function openAuth(mode, role = 'CUSTOMER') {
+    setAuthError('')
+    setAuthForm((current) => ({ ...current, role }))
+    setAuthMode(mode)
+    setMenuOpen(false)
+  }
+
   function handleLogout() {
     saveSession(null)
     setSession(null)
   }
 
+  function choosePopular(label) {
+    const target = label === 'Electrician' ? 'Electrical' : label === 'Plumber' ? 'Plumbing' : label
+    const match = services.find((item) => item.name.toLowerCase().includes(target.toLowerCase()))
+    if (match) setSelectedService(match.id)
+  }
+
   return (
-    <div className="page-shell">
-      <header className="site-header">
-        <div className="brand-wrap">
-          <div className="brand-mark">H</div>
-          <span className="brand-name">HomeFix</span>
-          <span className={`db-pill ${dbStatus}`}>
-            {dbStatus === 'connected'
-              ? 'DB Connected'
-              : dbStatus === 'checking'
-                ? 'Connecting DB...'
-                : 'Backend Offline'}
-          </span>
-        </div>
-
-        <nav className="main-nav" aria-label="Main navigation">
-          <a href="#top">Home</a>
-          <a href="#services">Services</a>
-          <a href="#how-it-works">How it works</a>
-          <a href="#professionals">Providers</a>
-          <a href="#verify">Trust & safety</a>
+    <div className="site-shell" id="home">
+      <header className="header">
+        <a className="brand" href="#home" aria-label="HomeFix home">
+          <span className="brand-mark">{icon('fda1e')}</span><span>HomeFix</span>
+        </a>
+        <button className="menu-toggle" type="button" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>☰</button>
+        <nav className={menuOpen ? 'nav nav-open' : 'nav'} aria-label="Main navigation">
+          <a className="nav-active" href="#home" onClick={() => setMenuOpen(false)}>Home</a>
+          <a href="#services" onClick={() => setMenuOpen(false)}>Services</a>
+          <a href="#how" onClick={() => setMenuOpen(false)}>How it works</a>
+          <a href="#providers" onClick={() => setMenuOpen(false)}>Providers</a>
+          <a href="#contact" onClick={() => setMenuOpen(false)}>Contact</a>
         </nav>
-
         <div className="header-actions">
+          <div className="language-toggle" aria-label="Language"><button className="selected" type="button">EN</button><button type="button">SI</button></div>
           {session?.user ? (
-            <>
-              <span className="session-user">
-                {session.user.displayName || session.user.email} ({session.user.role})
-              </span>
-              <button type="button" className="button ghost" onClick={handleLogout}>
-                Log out
-              </button>
-            </>
+            <><span className="session-user">{session.user.displayName || session.user.email}</span><button className="button button-outline" type="button" onClick={handleLogout}>Log out</button></>
           ) : (
-            <>
-              <button
-                type="button"
-                className="button ghost"
-                onClick={() => {
-                  setAuthError('')
-                  setAuthMode('login')
-                }}
-              >
-                Log in
-              </button>
-              <button
-                type="button"
-                className="button solid"
-                onClick={() => {
-                  setAuthError('')
-                  setAuthMode('register')
-                }}
-              >
-                Get started
-              </button>
-            </>
+            <><button className="button button-outline" type="button" onClick={() => openAuth('login')}>Log in</button><button className="button button-primary" type="button" onClick={() => openAuth('register')}>Sign up</button></>
           )}
         </div>
       </header>
 
-      <main className="content-panel" id="top">
-        <section className="hero-panel">
-          <p className="eyebrow">A trusted platform for confident home care</p>
-          <h1>Find trusted home service professionals</h1>
-          <p className="lead">
-            Describe your project, compare quotes from vetted experts, and book
-            the right help for repairs, upgrades, and home improvements.
-          </p>
-
-          <form className="search-form" onSubmit={handleSearch}>
-            <label className="field">
-              <span>Service</span>
-              <select
-                value={selectedService}
-                onChange={(e) => setSelectedService(e.target.value)}
-              >
-                <option value="">All services</option>
-                {services.map((service) => (
-                  <option key={service.id} value={service.id}>
-                    {service.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="field">
-              <span>Location</span>
-              <select
-                value={selectedLocation}
-                onChange={(e) => setSelectedLocation(e.target.value)}
-              >
-                <option value="">All areas</option>
-                <option value="Colombo">Colombo</option>
-                <option value="Kandy">Kandy</option>
-                <option value="Galle">Galle</option>
-                <option value="Negombo">Negombo</option>
-              </select>
-            </label>
-
-            <label className="field">
-              <span>Availability</span>
-              <select
-                value={selectedAvailability}
-                onChange={(e) => setSelectedAvailability(e.target.value)}
-              >
-                <option value="">Anytime</option>
-                <option value="Today">Today</option>
-                <option value="This week">This week</option>
-                <option value="Next week">Next week</option>
-              </select>
-            </label>
-
-            <button type="submit" className="search-button">
-              Search
-            </button>
-          </form>
-
-          {searchMessage ? <p className="status-note">{searchMessage}</p> : null}
-        </section>
-
-        <section className="stats-bar" aria-label="Platform stats">
-          {stats.map((stat) => (
-            <div key={stat.label} className="stat-item">
-              <strong>{stat.value}</strong>
-              <span>{stat.label}</span>
+      <main>
+        <section className="hero" aria-labelledby="hero-title">
+          <div className="hero-content">
+            <div className="trust-badge">{icon('a2b91')} Admin-verified providers <span>·</span> Itemised quotations <span>·</span> Tracked jobs</div>
+            <h1 id="hero-title">Find trusted home service professionals</h1>
+            <p className="hero-lede">Describe your problem, compare itemised quotations from verified electricians, plumbers, AC technicians and more — then book with confidence.</p>
+            <form className="search-card" onSubmit={handleSearch}>
+              <label className="search-field">{icon('8a1ed')}<select aria-label="Select a service" value={selectedService} onChange={(event) => setSelectedService(event.target.value)}><option value="">Select a service</option>{services.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>{icon('4fbca', 'chevron')}</label>
+              <label className="search-field location-field">{icon('9a2f3')}<input aria-label="Your location" value={selectedLocation} onChange={(event) => setSelectedLocation(event.target.value)} placeholder="Your location (e.g. Colombo 05)" /></label>
+              <button className="button search-button" type="submit">Search</button>
+            </form>
+            <div className="popular"><span>Popular:</span>{['Electrician', 'Plumber', 'AC repair', 'Cleaning'].map((label) => <button type="button" key={label} onClick={() => choosePopular(label)}>{label}</button>)}</div>
+            <div className="hero-assurances">
+              <span>{icon('4dd3d')} Admin-verified</span>
+              <span>{icon('929f7')} Compare quotes</span>
+              <span>{icon('04631')} Prices in LKR</span>
             </div>
-          ))}
+            {searchMessage ? <p className="search-notice" role="status">{searchMessage}</p> : null}
+          </div>
+          <div className="worker-placeholder" aria-label="Worker photo placeholder">{icon('09119')}<span>Worker photo</span></div>
         </section>
 
-        <section className="section-block" id="how-it-works">
-          <div className="section-heading">
-            <h2>Request, compare, book</h2>
-            <a href="#professionals">See all</a>
-          </div>
-
-          <div className="steps-grid">
-            {steps.map((step) => (
-              <article key={step.number} className="step-card">
-                <div className="step-number">{step.number}</div>
-                <h3>{step.title}</h3>
-                <p>{step.text}</p>
-              </article>
-            ))}
-          </div>
+        <section className="stats" aria-label="HomeFix statistics">
+          {[
+            ['500+', 'Providers'], ['10K+', 'Jobs done'], ['15 min', 'Avg response'], ['4.8 ★', 'Average rating'],
+          ].map(([value, label]) => <div className="stat" key={label}><strong>{value}</strong><span>{label}</span></div>)}
         </section>
 
-        <section className="section-block services-section" id="services">
-          <div className="section-heading compact">
-            <h2>Explore our services</h2>
-            <a href="#professionals">View all</a>
-          </div>
-
-          <div className="services-grid">
-            {services.map((service) => (
-              <article key={service.id} className={`service-card ${service.tint}`}>
-                <div className="icon-badge">{service.icon}</div>
-                <span>{service.name}</span>
-              </article>
-            ))}
-          </div>
+        <section className="section how-section" id="how">
+          <div className="section-heading"><h2>Request, compare, book</h2><p>A simple four-step process, controlled end-to-end by the platform.</p></div>
+          <div className="steps-grid">{steps.map((step, index) => <article className="step-card" key={step.title}><div className="step-top"><span className="step-icon">{icon(step.icon)}</span><span className="step-number">{index + 1}</span></div><h3>{step.title}</h3><p>{step.description}</p></article>)}</div>
         </section>
 
-        <section className="section-block pros-section" id="professionals">
-          <div className="section-heading compact">
-            <h2>
-              Top-rated professionals near you
-              {usingLiveData ? ' (Live DB)' : ''}
-            </h2>
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => {
-                setSelectedService('')
-                setSelectedLocation('')
-                setSelectedAvailability('')
-              }}
-            >
-              Reset filters
-            </button>
-          </div>
-
-          {professionals.length === 0 ? (
-            <p className="status-note">No providers found for the selected filter.</p>
-          ) : (
-            <div className="pros-grid">
-              {professionals.map((person) => (
-                <article key={person.id} className="pro-card">
-                  <div className={`avatar ${person.tone}`}>
-                    {person.name.slice(0, 2).toUpperCase()}
-                  </div>
-                  <div className="pro-topline">
-                    <span className="badge">{person.badge}</span>
-                    <div className="rating">★ {person.rating}</div>
-                  </div>
-                  <h3>{person.name}</h3>
-                  <p>{person.role}</p>
-                  <div className="pro-footer">
-                    <span className="price">{person.price}</span>
-                    <button type="button">Profile</button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
+        <section className="section services-section" id="services">
+          <div className="section-heading heading-row"><div><h2>Explore our services</h2><p>Verified professionals across the most common home-maintenance needs.</p></div><a className="button button-outline section-action" href="#providers">View all {icon('c4b94')}</a></div>
+          <div className="services-grid">{services.map((item, index) => <a className="service-card" href="#providers" key={item.id}><span className="service-icon">{icon(item.icon || serviceIcons[index % serviceIcons.length])}</span><strong>{item.name}</strong><span className="service-count">{item.count || 'Verified providers'}</span></a>)}</div>
         </section>
 
-        <section className="section-block verify-section" id="verify">
-          <div className="verify-copy">
-            <h2>What does “Verified” mean on HomeFix?</h2>
-            <p>
-              A verified professional is someone who has met our screening
-              standards for experience, trustworthiness, and communication.
-            </p>
-          </div>
-
-          <ul className="verify-list">
-            {checklist.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
+        <section className="section providers-section" id="providers">
+          <div className="section-heading heading-row"><h2>Top-rated professionals near you</h2><button className="button button-outline section-action" type="button" onClick={() => { setSelectedService(''); setSelectedLocation(''); }}>Browse all providers</button></div>
+          {professionals.length ? (
+            <div className="provider-grid" id="providers-list">{professionals.map((person) => <article className="provider-card" key={person.id}>
+              <div className="provider-top"><span className={`avatar ${person.tone}`}>{person.initials}</span><div className="provider-name"><h3>{person.name}</h3><p>{person.role}</p></div></div>
+            <div className="provider-rating"><strong>{icon('ea607')} {person.rating}</strong><span>({person.reviews})</span></div>
+              <div className="provider-details"><span>{icon('ddfe2')} {person.area}</span><strong>{person.price}</strong></div>
+              <span className="verified-label">{icon('e1dbb')} Verified</span><button className="profile-link" type="button" onClick={() => openAuth('login')}>View profile</button>
+            </article>)}</div>
+          ) : <p className="provider-notice">No providers found for the selected filters.</p>}
+          {searchMessage ? <p className="provider-notice" role="status">{searchMessage}</p> : null}
         </section>
 
-        <section className="cta-banner">
-          <div>
-            <h3>Are you a skilled worker?</h3>
-            <p>Create a profile, get matched with real projects, and grow your business.</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setAuthError('')
-              setAuthForm((prev) => ({ ...prev, role: 'PROVIDER' }))
-              setAuthMode('register')
-            }}
-          >
-            Apply to provide
-          </button>
+        <section className="trust-section" id="verified">
+          <div className="trust-copy"><span className="trust-label">{icon('a9905')} Trust &amp; safety</span><h2>What does “Verified” mean on HomeFix?</h2><p>A provider is shown as Verified only after an administrator reviews their submitted evidence and records a decision. Private documents are never displayed publicly.</p></div>
+          <div className="trust-points">{verificationPoints.map((point) => <div key={point}>{icon('e1dbb')}<span>{point}</span></div>)}</div>
         </section>
+
+        <section className="provider-cta" id="signup"><div className="cta-panel"><div><h2>Are you a skilled worker?</h2><p>Create a professional profile, receive nearby job requests and build a trusted reputation.</p></div><button className="button search-button" type="button" onClick={() => openAuth('register', 'PROVIDER')}>Apply as a provider</button></div></section>
       </main>
 
-      <footer className="site-footer">
-        <div className="footer-brand">
-          <div className="brand-wrap light">
-            <div className="brand-mark">H</div>
-            <span className="brand-name">HomeFix</span>
-          </div>
-          <p>
-            Trusted home repair and service professionals for everyday jobs and
-            bigger projects.
-          </p>
+      <footer className="footer" id="contact">
+        <div className="footer-main">
+          <div className="footer-about"><a className="brand footer-brand" href="#home"><span className="brand-mark">{icon('77e75')}</span><span>HomeFix</span></a><p>Trusted home service professionals across Sri Lanka — verified providers, transparent quotations, tracked jobs.</p></div>
+          <div className="footer-col"><h3>Services</h3><a href="#services">Electrical</a><a href="#services">Plumbing</a><a href="#services">AC repair</a><a href="#services">Cleaning</a><a href="#services">Carpentry</a><a href="#services">Painting</a></div>
+          <div className="footer-col"><h3>Company</h3><a href="#how">How it works</a><a href="#verified">Verification policy</a><a href="#contact">Contact</a><a href="#privacy">Privacy notice</a></div>
+          <div className="footer-col"><h3>For providers</h3><a href="#signup">Join HomeFix</a><a href="#guide">Provider guide</a><a href="#terms">Terms of service</a></div>
         </div>
-
-        <div className="footer-links">
-          {footerGroups.map((group) => (
-            <div key={group.title} className="footer-column">
-              <h4>{group.title}</h4>
-              <ul>
-                {group.links.map((link) => (
-                  <li key={link}>
-                    <a href="#top">{link}</a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
+        <div className="footer-bottom"><span>© 2026 HomeFix Sri Lanka · GEP4100 Software Design in Group · Academic prototype</span><div><a href="#privacy">Privacy</a><a href="#terms">Terms</a><a href="#contact">Support</a></div></div>
       </footer>
 
       {authMode ? (
-        <div className="modal-backdrop" role="dialog" aria-modal="true">
-          <div className="auth-modal">
-            <div className="auth-modal-header">
-              <h3>{authMode === 'login' ? 'Log in to HomeFix' : 'Create a HomeFix account'}</h3>
-              <button type="button" className="close-btn" onClick={() => setAuthMode(null)}>
-                ✕
-              </button>
-            </div>
+        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthMode(null) }}>
+          <section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+            <div className="auth-modal-header"><h2 id="auth-title">{authMode === 'login' ? 'Log in to HomeFix' : 'Create a HomeFix account'}</h2><button type="button" className="close-btn" aria-label="Close" onClick={() => setAuthMode(null)}>×</button></div>
             <form onSubmit={handleAuthSubmit} className="auth-form">
-              {authMode === 'register' ? (
-                <>
-                  <label className="auth-field">
-                    <span>Account type</span>
-                    <select
-                      value={authForm.role}
-                      onChange={(e) => setAuthForm({ ...authForm, role: e.target.value })}
-                    >
-                      <option value="CUSTOMER">Customer</option>
-                      <option value="PROVIDER">Service Provider</option>
-                    </select>
-                  </label>
-                  <label className="auth-field">
-                    <span>Full name</span>
-                    <input
-                      type="text"
-                      value={authForm.displayName}
-                      onChange={(e) => setAuthForm({ ...authForm, displayName: e.target.value })}
-                      placeholder="Nimal Perera"
-                    />
-                  </label>
-                  <label className="auth-field">
-                    <span>Phone number</span>
-                    <input
-                      type="text"
-                      value={authForm.phoneNumber}
-                      onChange={(e) => setAuthForm({ ...authForm, phoneNumber: e.target.value })}
-                      placeholder="0771234567"
-                    />
-                  </label>
-                </>
-              ) : null}
-              <label className="auth-field">
-                <span>Email</span>
-                <input
-                  type="email"
-                  required
-                  value={authForm.email}
-                  onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
-                  placeholder="you@example.com"
-                />
-              </label>
-              <label className="auth-field">
-                <span>Password {authMode === 'register' ? '(min 12 chars)' : ''}</span>
-                <input
-                  type="password"
-                  required
-                  minLength={authMode === 'register' ? 12 : 1}
-                  value={authForm.password}
-                  onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
-                  placeholder="••••••••••••"
-                />
-              </label>
-              {authMode === 'register' ? (
-                <label className="auth-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={authForm.termsAccepted}
-                    onChange={(e) => setAuthForm({ ...authForm, termsAccepted: e.target.checked })}
-                  />
-                  <span>I accept the HomeFix Terms of Service & Privacy Notice.</span>
-                </label>
-              ) : null}
-              {authError ? <p className="auth-error">{authError}</p> : null}
-              <button type="submit" className="search-button" disabled={authLoading}>
-                {authLoading ? 'Please wait...' : authMode === 'login' ? 'Log in' : 'Sign up'}
-              </button>
+              {authMode === 'register' ? <><label className="auth-field"><span>Account type</span><select value={authForm.role} onChange={(event) => setAuthForm({ ...authForm, role: event.target.value })}><option value="CUSTOMER">Customer</option><option value="PROVIDER">Service Provider</option></select></label><label className="auth-field"><span>Full name</span><input value={authForm.displayName} onChange={(event) => setAuthForm({ ...authForm, displayName: event.target.value })} placeholder="Nimal Perera" /></label><label className="auth-field"><span>Phone number</span><input value={authForm.phoneNumber} onChange={(event) => setAuthForm({ ...authForm, phoneNumber: event.target.value })} placeholder="0771234567" /></label></> : null}
+              <label className="auth-field"><span>Email</span><input type="email" required value={authForm.email} onChange={(event) => setAuthForm({ ...authForm, email: event.target.value })} placeholder="you@example.com" /></label>
+              <label className="auth-field"><span>Password {authMode === 'register' ? '(min 12 chars)' : ''}</span><input type="password" required minLength={authMode === 'register' ? 12 : 1} value={authForm.password} onChange={(event) => setAuthForm({ ...authForm, password: event.target.value })} placeholder="••••••••••••" /></label>
+              {authMode === 'register' ? <label className="auth-checkbox"><input type="checkbox" checked={authForm.termsAccepted} onChange={(event) => setAuthForm({ ...authForm, termsAccepted: event.target.checked })} /><span>I accept the HomeFix Terms of Service &amp; Privacy Notice.</span></label> : null}
+              {authError ? <p className="auth-error" role="alert">{authError}</p> : null}
+              <button type="submit" className="button button-primary" disabled={authLoading}>{authLoading ? 'Please wait…' : authMode === 'login' ? 'Log in' : 'Sign up'}</button>
             </form>
-          </div>
+          </section>
         </div>
       ) : null}
     </div>
