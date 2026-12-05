@@ -1,0 +1,238 @@
+import { fail } from '../utils/errors.js';
+import { sid } from '../utils/http.js';
+import { parseStringArray, parseUrls, requireText } from '../utils/validators.js';
+
+export function publicProvider(provider) {
+  const {
+    userId: _userId,
+    verificationEvidenceUrls: _verificationEvidenceUrls,
+    verificationDecisionReason: _verificationDecisionReason,
+    verifiedBy: _verifiedBy,
+    ...rest
+  } = provider;
+  return sid(rest);
+}
+
+function buildProviderInput(body, userId, old = {}) {
+  const now = new Date();
+  return {
+    ...old,
+    userId,
+    businessName: requireText(body.businessName ?? old.businessName, 160, 'businessName'),
+    description: requireText(body.description ?? old.description, 3000, 'description'),
+    categoryIds: parseStringArray(body.categoryIds ?? old.categoryIds, 'categoryIds'),
+    serviceAreas: parseStringArray(body.serviceAreas ?? old.serviceAreas, 'serviceAreas'),
+    portfolioUrls: parseUrls(body.portfolioUrls ?? old.portfolioUrls),
+    verificationEvidenceUrls: parseUrls(body.verificationEvidenceUrls ?? old.verificationEvidenceUrls),
+    availabilityNote: String(body.availabilityNote ?? old.availabilityNote ?? '').slice(0, 300),
+    yearsExperience: Number(body.yearsExperience ?? old.yearsExperience ?? 0),
+    indicativePriceFromLkr:
+      body.indicativePriceFromLkr == null ? (old.indicativePriceFromLkr ?? null) : Number(body.indicativePriceFromLkr),
+    indicativePriceToLkr:
+      body.indicativePriceToLkr == null ? (old.indicativePriceToLkr ?? null) : Number(body.indicativePriceToLkr),
+    verificationStatus: old.verificationStatus || 'PENDING',
+    ratingAverage: old.ratingAverage || 0,
+    reviewCount: old.reviewCount || 0,
+    createdAt: old.createdAt || now,
+    updatedAt: now,
+  };
+}
+
+function queryValues(value, field, max = 20) {
+  if (value == null || value === '') return [];
+  if (!Array.isArray(value) && typeof value !== 'string') {
+    throw fail(400, `${field} must be a comma-separated string or list`);
+  }
+  const values = Array.isArray(value) ? value : value.split(',');
+  if (
+    values.length > max ||
+    values.some((item) => typeof item !== 'string' || !item.trim() || item.trim().length > 100)
+  ) {
+    throw fail(400, `${field} must contain up to ${max} non-empty values of at most 100 characters`);
+  }
+  return [...new Set(values.map((item) => item.trim()))];
+}
+
+function numericQuery(query, name, min, max) {
+  if (query[name] == null || query[name] === '') return undefined;
+  if (typeof query[name] !== 'string') throw fail(400, `${name} must be a number`);
+  const value = Number(query[name]);
+  if (!Number.isFinite(value) || value < min || value > max) {
+    throw fail(400, `${name} must be between ${min} and ${max}`);
+  }
+  return value;
+}
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function createProviderService({
+  providerRepository,
+  auditRepository,
+  notificationService,
+  uploadRepository,
+}) {
+  async function validateUploads(userId, profile) {
+    const uploads = [
+      ...profile.portfolioUrls.map((url) => [url, 'PORTFOLIO']),
+      ...profile.verificationEvidenceUrls.map((url) => [url, 'VERIFICATION_EVIDENCE']),
+    ];
+    for (const [url, purpose] of uploads) {
+      if (!url.startsWith('/api/uploads/')) continue;
+      const upload = await uploadRepository?.findByUrl(url);
+      if (!upload || upload.ownerUserId !== String(userId) || upload.purpose !== purpose) {
+        throw fail(400, 'Provider images and evidence must be uploads owned by your account');
+      }
+    }
+  }
+
+  async function searchApproved(query) {
+    const categories = [
+      ...queryValues(query.categoryId, 'categoryId', 1),
+      ...queryValues(query.categoryIds, 'categoryIds'),
+    ];
+    const areas = [
+      ...queryValues(query.area, 'area', 1),
+      ...queryValues(query.areas, 'areas'),
+    ];
+    const minRating = numericQuery(query, 'minRating', 0, 5);
+    const maxRating = numericQuery(query, 'maxRating', 0, 5);
+    const minPriceLkr = numericQuery(query, 'minPriceLkr', 0, 1_000_000_000_000);
+    const maxPriceLkr = numericQuery(query, 'maxPriceLkr', 0, 1_000_000_000_000);
+    const minExperience = numericQuery(query, 'minExperience', 0, 100);
+    const maxExperience = numericQuery(query, 'maxExperience', 0, 100);
+    if (minRating != null && maxRating != null && minRating > maxRating) {
+      throw fail(400, 'minRating cannot be greater than maxRating');
+    }
+    if (minPriceLkr != null && maxPriceLkr != null && minPriceLkr > maxPriceLkr) {
+      throw fail(400, 'minPriceLkr cannot be greater than maxPriceLkr');
+    }
+    if (minExperience != null && maxExperience != null && minExperience > maxExperience) {
+      throw fail(400, 'minExperience cannot be greater than maxExperience');
+    }
+
+    const sortBy = String(query.sort || 'rating').toLowerCase();
+    if (!['rating', 'price', 'experience'].includes(sortBy)) {
+      throw fail(400, 'sort must be rating, price, or experience');
+    }
+    const defaultOrder = sortBy === 'price' ? 'asc' : 'desc';
+    const order = String(query.order || defaultOrder).toLowerCase();
+    if (!['asc', 'desc'].includes(order)) throw fail(400, 'order must be asc or desc');
+
+    const filter = { verificationStatus: 'APPROVED' };
+    if (categories.length) filter.categoryIds = { $in: [...new Set(categories)] };
+    if (areas.length) {
+      filter.serviceAreas = {
+        $in: areas.map((area) => new RegExp(escapeRegex(area), 'i')),
+      };
+    }
+    if (query.availability) {
+      if (typeof query.availability !== 'string') {
+        throw fail(400, 'availability must be a string');
+      }
+      const availability = query.availability.trim();
+      if (!availability || availability.length > 100) throw fail(400, 'availability must be at most 100 characters');
+      filter.availabilityNote = { $regex: escapeRegex(availability), $options: 'i' };
+    }
+    if (minRating != null || maxRating != null) {
+      filter.ratingAverage = {
+        ...(minRating != null ? { $gte: minRating } : {}),
+        ...(maxRating != null ? { $lte: maxRating } : {}),
+      };
+    }
+    if (minPriceLkr != null) filter.indicativePriceToLkr = { $gte: minPriceLkr };
+    if (maxPriceLkr != null) filter.indicativePriceFromLkr = { $lte: maxPriceLkr };
+    if (minExperience != null || maxExperience != null) {
+      filter.yearsExperience = {
+        ...(minExperience != null ? { $gte: minExperience } : {}),
+        ...(maxExperience != null ? { $lte: maxExperience } : {}),
+      };
+    }
+
+    const list = await providerRepository.searchApproved(filter, {
+      sortBy,
+      direction: order === 'asc' ? 1 : -1,
+    });
+    return list.map(publicProvider);
+  }
+
+  async function getApprovedById(id) {
+    const provider = await providerRepository.findApprovedById(id);
+    if (!provider) throw fail(404, 'Provider not found');
+    return publicProvider(provider);
+  }
+
+  async function getMyProfile(userId) {
+    const provider = await providerRepository.findByUserId(userId);
+    if (!provider) throw fail(404, 'Provider profile not found');
+    return sid(provider);
+  }
+
+  async function createProfile(userId, body) {
+    const uid = String(userId);
+    if (await providerRepository.findByUserId(uid)) {
+      throw fail(409, 'Provider profile already exists');
+    }
+    const profileDoc = buildProviderInput(body, uid);
+    await validateUploads(uid, profileDoc);
+    const created = await providerRepository.insert(profileDoc);
+    return sid(created);
+  }
+
+  async function updateProfile(userId, body) {
+    const uid = String(userId);
+    const old = await providerRepository.findByUserId(uid);
+    if (!old) throw fail(404, 'Provider profile not found');
+
+    const updatedDoc = buildProviderInput(body, uid, old);
+    await validateUploads(uid, updatedDoc);
+    updatedDoc.verificationStatus = old.verificationStatus === 'APPROVED' ? 'APPROVED' : 'PENDING';
+    updatedDoc.updatedAt = new Date();
+
+    await providerRepository.replaceById(old._id, updatedDoc);
+    return sid({ ...updatedDoc, _id: old._id });
+  }
+
+  async function listPendingForAdmin() {
+    const list = await providerRepository.listPendingForAdmin();
+    return list.map(sid);
+  }
+
+  async function verifyProvider(actorId, providerId, body) {
+    const status = String(body.status || '').toUpperCase();
+    if (!['APPROVED', 'REJECTED', 'CHANGES_REQUESTED'].includes(status)) {
+      throw fail(400, 'Invalid verification status');
+    }
+    const reason = requireText(body.reason, 1000, 'reason');
+    const updated = await providerRepository.updateVerification(providerId, {
+      verificationStatus: status,
+      verificationDecisionReason: reason,
+      verifiedBy: String(actorId),
+      verifiedAt: new Date(),
+      updatedAt: new Date(),
+    });
+    if (!updated) throw fail(404, 'Provider profile not found');
+
+    await auditRepository.record(actorId, `PROVIDER_${status}`, 'PROVIDER', updated._id, reason);
+    await notificationService.notify({
+      userId: updated.userId,
+      type: 'PROVIDER_VERIFICATION_DECIDED',
+      title: 'Provider application updated',
+      message: `Your provider verification status is now ${status}.`,
+      referenceType: 'PROVIDER',
+      referenceId: updated._id,
+    });
+    return sid(updated);
+  }
+
+  return {
+    searchApproved,
+    getApprovedById,
+    getMyProfile,
+    createProfile,
+    updateProfile,
+    listPendingForAdmin,
+    verifyProvider,
+  };
+}

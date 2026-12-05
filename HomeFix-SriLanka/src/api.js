@@ -1,0 +1,60 @@
+const SESSION_KEY = 'homefix.session'
+const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
+
+export class ApiError extends Error {
+  constructor(message, status, fields = {}) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.fields = fields
+  }
+}
+
+export function readSession() {
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null')
+  } catch {
+    return null
+  }
+}
+
+export function saveSession(session) {
+  if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+  else localStorage.removeItem(SESSION_KEY)
+}
+
+export async function api(path, options = {}) {
+  const session = readSession()
+  let response
+  try {
+    response = await fetch(`${API_BASE}/api${path}`, {
+      ...options,
+      headers: {
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {}),
+        ...options.headers,
+      },
+    })
+  } catch {
+    throw new ApiError('Could not reach HomeFix. Check that the backend is running.', 0)
+  }
+
+  let body
+  try {
+    body = await response.json()
+  } catch {
+    if (!response.ok) {
+      throw new ApiError(`HomeFix API returned HTTP ${response.status}. Check the backend connection.`, response.status)
+    }
+    throw new ApiError('The server returned an unreadable response.', response.status)
+  }
+  if (!response.ok || body.success === false) {
+    const fields = body.data && typeof body.data === 'object' ? body.data : {}
+    throw new ApiError(body.message || 'The request could not be completed.', response.status, fields)
+  }
+  return body.data
+}
+
+export function jsonBody(value) {
+  return JSON.stringify(value)
+}
