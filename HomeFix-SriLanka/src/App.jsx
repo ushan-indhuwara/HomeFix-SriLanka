@@ -181,7 +181,7 @@ function App() {
     />
   }
 
-  if (/^\/(customer|admin)\//.test(routePath) || /^\/provider\/(dashboard|jobs|quotations|bookings|verification|profile|request-details|reviews)$/.test(routePath)) {
+  if (/^\/(customer|admin)\//.test(routePath) || /^\/provider\/(dashboard|jobs|quotations|bookings|verification|profile|request-details|reviews|availability)$/.test(routePath)) {
     return <WorkspaceScreens route={routePath} onNavigate={navigate} />
   }
 
