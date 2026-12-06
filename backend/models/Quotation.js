@@ -29,9 +29,9 @@ const quotationSchema = new mongoose.Schema(
   { timestamps: true },
 )
 
-quotationSchema.index({ serviceRequest: 1, provider: 1 })
+quotationSchema.index({ serviceRequest: 1, provider: 1, createdAt: -1 })
 quotationSchema.index({ serviceRequest: 1, status: 1 })
-quotationSchema.index({ provider: 1 })
+quotationSchema.index({ provider: 1, createdAt: -1 })
 
 const Quotation = mongoose.model('Quotation', quotationSchema)
 

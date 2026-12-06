@@ -35,9 +35,9 @@ const serviceRequestSchema = new mongoose.Schema(
   { timestamps: true },
 )
 
-serviceRequestSchema.index({ customer: 1 })
+serviceRequestSchema.index({ customer: 1, createdAt: -1 })
 serviceRequestSchema.index({ serviceCategory: 1 })
-serviceRequestSchema.index({ status: 1 })
+serviceRequestSchema.index({ status: 1, createdAt: -1 })
 serviceRequestSchema.index({ location: '2dsphere' })
 
 const ServiceRequest = mongoose.model('ServiceRequest', serviceRequestSchema)

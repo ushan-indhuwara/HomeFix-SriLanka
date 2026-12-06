@@ -21,8 +21,9 @@ const complaintSchema = new mongoose.Schema(
   { timestamps: true },
 )
 
-complaintSchema.index({ reporter: 1 })
-complaintSchema.index({ status: 1 })
+complaintSchema.index({ reporter: 1, createdAt: -1 })
+complaintSchema.index({ createdAt: -1 })
+complaintSchema.index({ status: 1, createdAt: -1 })
 
 const Complaint = mongoose.model('Complaint', complaintSchema)
 

@@ -19,8 +19,8 @@ const reviewSchema = new mongoose.Schema(
   { timestamps: true },
 )
 
-reviewSchema.index({ provider: 1, moderationStatus: 1 })
-reviewSchema.index({ customer: 1 })
+reviewSchema.index({ provider: 1, moderationStatus: 1, createdAt: -1 })
+reviewSchema.index({ customer: 1, createdAt: -1 })
 
 const Review = mongoose.model('Review', reviewSchema)
 
