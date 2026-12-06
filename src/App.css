@@ -877,6 +877,34 @@
   padding-top: 16px;
 }
 
+.stacked-cards {
+  display: grid;
+  gap: 16px;
+}
+
+.quote-card {
+  display: grid;
+  gap: 14px;
+}
+
+.quote-card > p {
+  margin: 0;
+  color: #53625c;
+  line-height: 1.5;
+}
+
+.quote-price {
+  color: #176c56;
+  white-space: nowrap;
+}
+
+.quote-details {
+  display: grid;
+  gap: 7px;
+  color: #718079;
+  line-height: 1.45;
+}
+
 .quotation-list h3 {
   margin: 0;
   color: #243b33;

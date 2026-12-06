@@ -3,6 +3,7 @@ import './App.css'
 import { authApi, clearAuthToken } from './services/api'
 import AuthPage from './pages/AuthPage'
 import HomePage from './pages/HomePage'
+import QuotationsPage from './pages/QuotationsPage'
 import RequestsPage from './pages/RequestsPage'
 
 const readPage = () => window.location.hash.slice(1) || 'home'
@@ -69,6 +70,7 @@ function App() {
           {user ? (
             <>
               <a className={page === 'requests' ? 'active' : ''} href="#requests">Requests</a>
+              <a className={page === 'quotations' ? 'active' : ''} href="#quotations">Quotations</a>
               <span className="user-pill">{user.fullName}</span>
             </>
           ) : (
@@ -92,6 +94,18 @@ function App() {
       <main>
         {page === 'auth' ? (
           <AuthPage onAuthenticated={handleAuthenticated} />
+        ) : page === 'quotations' ? (
+          user ? (
+            <QuotationsPage
+              user={user}
+              onNavigate={(target) => { window.location.hash = `#${target}` }}
+            />
+          ) : (
+            <section className="access-panel panel">
+              <h1>Sign in to review quotations.</h1>
+              <a className="button button-primary" href="#auth">Sign in or create an account</a>
+            </section>
+          )
         ) : page === 'requests' ? (
           user ? (
             <RequestsPage
