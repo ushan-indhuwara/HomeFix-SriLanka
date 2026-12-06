@@ -905,6 +905,67 @@
   line-height: 1.45;
 }
 
+.booking-card {
+  display: grid;
+  gap: 15px;
+}
+
+.booking-card > p {
+  margin: 0;
+  color: #53625c;
+  line-height: 1.55;
+}
+
+.booking-meta {
+  display: grid;
+  gap: 8px;
+  color: #718079;
+  font-size: 0.9rem;
+}
+
+.booking-meta strong {
+  color: #43544d;
+}
+
+.booking-actions {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) auto minmax(160px, 1fr) auto auto;
+  gap: 10px;
+  align-items: end;
+  border-top: 1px solid #e8eeea;
+  padding-top: 16px;
+}
+
+.history-details {
+  border-top: 1px solid #e8eeea;
+  padding-top: 12px;
+  color: #50615a;
+}
+
+.history-details summary {
+  width: fit-content;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.history-list {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding-left: 22px;
+}
+
+.history-list li {
+  padding-left: 4px;
+}
+
+.history-list span,
+.history-list small {
+  display: block;
+  margin-top: 2px;
+  color: #718079;
+}
+
 .quotation-list h3 {
   margin: 0;
   color: #243b33;
@@ -971,5 +1032,9 @@
 
   .quotation-row-actions {
     justify-items: start;
+  }
+
+  .booking-actions {
+    grid-template-columns: 1fr;
   }
 }
