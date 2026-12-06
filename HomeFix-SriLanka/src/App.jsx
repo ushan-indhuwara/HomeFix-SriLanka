@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import { api, jsonBody, readSession, saveSession } from './api'
 
+const sriLankanDistricts = ['Ampara', 'Anuradhapura', 'Badulla', 'Batticaloa', 'Colombo', 'Galle', 'Gampaha', 'Hambantota', 'Jaffna', 'Kalutara', 'Kandy', 'Kegalle', 'Kilinochchi', 'Kurunegala', 'Mannar', 'Matale', 'Matara', 'Monaragala', 'Mullaitivu', 'Nuwara Eliya', 'Polonnaruwa', 'Puttalam', 'Ratnapura', 'Trincomalee', 'Vavuniya']
+
 function statusClass(status = '') {
   return status.toLowerCase().replaceAll('_', '-')
 }
@@ -25,10 +27,12 @@ function App() {
   const [authForm, setAuthForm] = useState({
     email: '',
     password: '',
+    confirmPassword: '',
     displayName: '',
     phoneNumber: '',
     role: 'CUSTOMER',
     termsAccepted: false,
+    rememberMe: true,
   })
   const [authError, setAuthError] = useState('')
   const [authLoading, setAuthLoading] = useState(false)
@@ -185,6 +189,9 @@ function App() {
     setAuthError('')
     setAuthLoading(true)
     try {
+      if (authMode === 'register' && authForm.password !== authForm.confirmPassword) {
+        throw new Error('The passwords do not match.')
+      }
       const payload = authMode === 'register'
         ? {
             email: authForm.email,
@@ -200,7 +207,7 @@ function App() {
         method: 'POST',
         body: jsonBody(payload),
       })
-      saveSession(next)
+      saveSession(next, authForm.rememberMe)
       setSession(next)
       setActiveView('overview')
       setAuthMode(null)
@@ -712,23 +719,42 @@ function App() {
       ) : null}
 
       {authMode ? (
-        <div className="modal-backdrop auth-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-          <div className={`modal-card auth-card auth-card-${authMode}`}>
-            <div className="modal-heading"><div><span className="section-kicker">{authMode === 'login' ? 'Welcome back' : 'Join HomeFix'}</span><h2 id="auth-title">{authMode === 'login' ? 'Sign in to your account' : 'Create your account'}</h2></div><button type="button" className="close-button" aria-label="Close" onClick={() => setAuthMode(null)}>×</button></div>
-            <form className="auth-form" onSubmit={handleAuth}>
-              {authMode === 'register' ? <>
-                <label><span>Account type</span><select value={authForm.role} onChange={(e) => setAuthForm({ ...authForm, role: e.target.value })}><option value="CUSTOMER">Customer</option><option value="PROVIDER">Service Provider</option></select></label>
-                <label><span>Full name</span><input value={authForm.displayName} onChange={(e) => setAuthForm({ ...authForm, displayName: e.target.value })} placeholder="Nimal Perera" /></label>
-                <label><span>Phone number</span><input value={authForm.phoneNumber} onChange={(e) => setAuthForm({ ...authForm, phoneNumber: e.target.value })} placeholder="0771234567" /></label>
-              </> : null}
-              <label><span>Email address</span><input required type="email" value={authForm.email} onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })} placeholder="you@example.com" /></label>
-              <label><span>Password</span><input required type="password" minLength={authMode === 'register' ? 12 : 1} value={authForm.password} onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })} placeholder="••••••••••••" /></label>
-              {authMode === 'register' ? <label className="checkbox-row"><input type="checkbox" required checked={authForm.termsAccepted} onChange={(e) => setAuthForm({ ...authForm, termsAccepted: e.target.checked })} /><span>I accept the Terms of Service and Privacy Notice.</span></label> : null}
-              {authError ? <p className="auth-error">{authError}</p> : null}
-              <button type="submit" className="primary-button" disabled={authLoading}>{authLoading ? 'Please wait...' : authMode === 'login' ? 'Sign in' : 'Create account'}</button>
-            </form>
-            <p className="auth-switch">{authMode === 'login' ? 'New to HomeFix?' : 'Already have an account?' } <button type="button" onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}>{authMode === 'login' ? 'Create account' : 'Sign in'}</button></p>
-          </div>
+        <div className={`auth-screen auth-screen-${authMode}`} role="dialog" aria-modal="true" aria-labelledby="auth-title">
+          <aside className="auth-story">
+            <button type="button" className="auth-brand" onClick={() => setAuthMode(null)}><span className="auth-brand-icon">H</span>HomeFix</button>
+            <div className="auth-story-copy">
+              <span className="auth-overline">HOMEFIX SRI LANKA</span>
+              <h1>{authMode === 'login' ? 'Welcome back to a home that works.' : 'Find trusted help for every home job.'}</h1>
+              <p>Connect with reliable, verified professionals and keep every home service in one simple place.</p>
+              <ul><li><span>✓</span>Admin-verified professionals</li><li><span>✓</span>Clear, itemised quotations</li><li><span>✓</span>Track jobs from request to completion</li></ul>
+            </div>
+            <small className="auth-copyright">© 2026 HomeFix Sri Lanka</small>
+          </aside>
+          <section className="auth-form-side">
+            <button type="button" className="auth-close" aria-label="Close" onClick={() => setAuthMode(null)}>×</button>
+            <div className="auth-form-content">
+              <span className="auth-overline auth-mobile-overline">JOIN HOMEFIX</span>
+              <h2 id="auth-title">{authMode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
+              <p className="auth-intro">{authMode === 'login' ? 'Sign in to manage your home services.' : 'Choose how you will use HomeFix.'}</p>
+              <form className="auth-form" onSubmit={handleAuth}>
+                {authMode === 'register' ? <>
+                  <fieldset className="auth-account-types auth-field-full"><legend>Account type</legend>
+                    {[['CUSTOMER', 'Customer', 'Find & book services'], ['PROVIDER', 'Service provider', 'Offer services & get jobs']].map(([role, title, subtitle]) => <button type="button" key={role} className={`auth-role-card ${authForm.role === role ? 'selected' : ''}`} onClick={() => setAuthForm({ ...authForm, role })} aria-pressed={authForm.role === role}><span className="auth-role-radio"/><strong>{title}</strong><small>{subtitle}</small></button>)}
+                  </fieldset>
+                  <label className="auth-field-full"><span>Full name *</span><input required autoComplete="name" value={authForm.displayName} onChange={(e) => setAuthForm({ ...authForm, displayName: e.target.value })} placeholder="e.g. Kavindu Silva" /></label>
+                  <label><span>Email address *</span><input required type="email" autoComplete="email" value={authForm.email} onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })} placeholder="name@example.com" /></label>
+                  <label><span>Phone number *</span><input required type="tel" autoComplete="tel" value={authForm.phoneNumber} onChange={(e) => setAuthForm({ ...authForm, phoneNumber: e.target.value })} placeholder="077 XXX XXXX" /></label>
+                  <label className="auth-field-full"><span>District *</span><select required defaultValue=""><option value="" disabled>Select your district</option>{sriLankanDistricts.map((district) => <option key={district}>{district}</option>)}</select></label>
+                </> : <label><span>Email address</span><input required type="email" autoComplete="username" value={authForm.email} onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })} placeholder="name@example.com" /></label>}
+                <label className={authMode === 'register' ? '' : 'auth-field-full'}><span>Password{authMode === 'register' ? ' *' : ''}</span><input required type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} minLength={authMode === 'register' ? 12 : 1} maxLength={72} value={authForm.password} onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })} placeholder={authMode === 'register' ? 'At least 12 characters' : 'Enter your password'} /></label>
+                {authMode === 'register' ? <label><span>Confirm password *</span><input required type="password" autoComplete="new-password" minLength={12} maxLength={72} value={authForm.confirmPassword} onChange={(e) => setAuthForm({ ...authForm, confirmPassword: e.target.value })} placeholder="Repeat password" /></label> : <label className="auth-remember"><input type="checkbox" checked={authForm.rememberMe} onChange={(e) => setAuthForm({ ...authForm, rememberMe: e.target.checked })} /><span>Remember me</span></label>}
+                {authMode === 'register' ? <label className="checkbox-row auth-field-full"><input type="checkbox" required checked={authForm.termsAccepted} onChange={(e) => setAuthForm({ ...authForm, termsAccepted: e.target.checked })} /><span>I accept the Terms of Service and Privacy Notice.</span></label> : null}
+                {authError ? <p className="auth-error auth-field-full" role="alert">{authError}</p> : null}
+                <button type="submit" className="auth-submit" disabled={authLoading}>{authLoading ? 'Please wait...' : authMode === 'login' ? 'Sign in' : 'Create account'}</button>
+              </form>
+              <p className="auth-switch">{authMode === 'login' ? 'New to HomeFix?' : 'Already have an account?' } <button type="button" onClick={() => { setAuthError(''); setAuthMode(authMode === 'login' ? 'register' : 'login') }}>{authMode === 'login' ? 'Create an account' : 'Sign in'}</button></p>
+            </div>
+          </section>
         </div>
       ) : null}
     </div>
