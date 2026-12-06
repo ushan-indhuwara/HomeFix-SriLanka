@@ -102,6 +102,56 @@ test('customers can save incomplete drafts, edit them, then submit into OPEN wit
   );
 });
 
+test('approved providers can see matching open requests without customer private details', async () => {
+  const request = {
+    _id: new ObjectId(),
+    customerId: 'customer-1',
+    categoryId: 'active-category',
+    description: 'Repair the kitchen tap',
+    area: 'Colombo 05',
+    address: '42 Park Road',
+    contactPreference: 'PHONE',
+    preferredDateTime: new Date(Date.now() + 60 * 60 * 1000),
+    photoUrls: [],
+    status: 'OPEN',
+    booking: null,
+    createdAt: new Date(),
+  };
+  const provider = {
+    _id: new ObjectId(),
+    categoryIds: ['active-category'],
+    serviceAreas: ['Colombo 05'],
+  };
+  const service = createRequestService({
+    requestRepository: {
+      async listOpenMatchingProvider(categoryIds, serviceAreas) {
+        assert.deepEqual(categoryIds, provider.categoryIds);
+        assert.deepEqual(serviceAreas, provider.serviceAreas);
+        return [request];
+      },
+    },
+    serviceRepository: {},
+    providerRepository: {
+      async findApprovedByUserId(userId) {
+        return userId === 'provider-user' ? provider : null;
+      },
+    },
+    quotationRepository: {},
+    uploadRepository: {},
+  });
+
+  const visible = await service.listOpenForProvider('provider-user');
+  assert.equal(visible.length, 1);
+  assert.equal(visible[0].id, String(request._id));
+  assert.equal(visible[0].description, request.description);
+  assert.equal(visible[0].address, undefined);
+  assert.equal(visible[0].customerId, undefined);
+  await assert.rejects(
+    service.listOpenForProvider('unapproved-provider'),
+    (error) => error.status === 403,
+  );
+});
+
 test('draft request photos must be owned uploads with the request-photo purpose', async () => {
   const { service, uploads } = createRequestServiceHarness();
   const url = `/api/uploads/${new ObjectId()}`;

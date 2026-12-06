@@ -17,7 +17,8 @@ export function createPaymentRepository(payments) {
     replaceById(id, doc) {
       const _id = idOf(id);
       if (!_id) return Promise.resolve(null);
-      const { _id: ignoredId, ...replacement } = doc;
+      const replacement = { ...doc };
+      delete replacement._id;
       return payments.findOneAndReplace({ _id }, replacement, { returnDocument: 'after' });
     },
     listByCustomer(customerId) {
