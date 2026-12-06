@@ -35,6 +35,7 @@ export function createApiRouter({
 
   // Service categories
   router.get('/services', serviceCategoryController.listActive);
+  router.get('/admin/services', authenticate, requireRoles('ADMIN'), serviceCategoryController.listAll);
   router.post('/admin/services', authenticate, requireRoles('ADMIN'), serviceCategoryController.create);
   router.put('/admin/services/:id', authenticate, requireRoles('ADMIN'), serviceCategoryController.update);
   router.patch('/admin/services/:id/active', authenticate, requireRoles('ADMIN'), serviceCategoryController.setActive);

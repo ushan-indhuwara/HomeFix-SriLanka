@@ -12,25 +12,28 @@ export class ApiError extends Error {
 
 export function readSession() {
   try {
-    return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null')
+    const storedSession = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY)
+    return JSON.parse(storedSession || 'null')
   } catch {
     return null
   }
 }
 
-export function saveSession(session) {
-  if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session))
-  else localStorage.removeItem(SESSION_KEY)
+export function saveSession(session, remember = true) {
+  localStorage.removeItem(SESSION_KEY)
+  sessionStorage.removeItem(SESSION_KEY)
+  if (session) (remember ? localStorage : sessionStorage).setItem(SESSION_KEY, JSON.stringify(session))
 }
 
 export async function api(path, options = {}) {
   const session = readSession()
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
   let response
   try {
     response = await fetch(`${API_BASE}/api${path}`, {
       ...options,
       headers: {
-        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
         ...(session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {}),
         ...options.headers,
       },

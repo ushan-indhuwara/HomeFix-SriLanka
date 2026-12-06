@@ -163,7 +163,13 @@ export function createAdminService({
       { description: searchPattern(search) },
       { area: searchPattern(search) },
     ];
-    return (await requestRepository.searchBookingsForAdmin(filter)).map(sid);
+    return (await requestRepository.searchBookingsForAdmin(filter)).map((request) => ({
+      ...sid(request.booking),
+      requestId: String(request._id),
+      description: request.description,
+      area: request.area,
+      preferredDateTime: request.preferredDateTime,
+    }));
   }
 
   async function listReviews(query = {}) {

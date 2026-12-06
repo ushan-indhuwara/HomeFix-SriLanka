@@ -1,6 +1,6 @@
 # HomeFix Sri Lanka API
 
-The Java 17 / Spring Boot REST API is the active backend for the React/Vite application. It uses MongoDB and lives separately from the Node.js API in `backend/node-server`.
+This Java 17 / Spring Boot REST API is retained as a fallback implementation. The Node.js API in `backend/node-server` is the current backend described by `backend/README.md` and used by Docker Compose. Both APIs use MongoDB, but the Node API also includes account terms, password reset, drafts, uploads, in-app notifications and booking messages.
 
 ## Requirements
 
