@@ -3,6 +3,10 @@ package lk.homefix.backend.service;
 import lk.homefix.backend.dto.RegisterRequest;
 import lk.homefix.backend.dto.RegisterResponse;
 
+
+import lk.homefix.backend.dto.LoginRequest;
+import lk.homefix.backend.dto.LoginResponse;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -76,6 +80,41 @@ public class RegistrationService {
                 role
         );
     }
+
+public LoginResponse login(LoginRequest request) {
+
+    String email = request.email()
+            .trim()
+            .toLowerCase(Locale.ROOT);
+
+    StoredUser user = users.get(email);
+
+    // Check whether the email and password are correct
+    if (user == null ||
+            !encoder.matches(
+                    request.password(),
+                    user.passwordHash())) {
+
+        throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Invalid email or password"
+        );
+    }
+
+    // Return user details without the password
+    return new LoginResponse(
+            user.id(),
+            user.firstName(),
+            user.lastName(),
+            user.email(),
+            user.role()
+    );
+}
+
+
+
+
+
 
     private record StoredUser(
             String id,
