@@ -22,7 +22,11 @@ function ProviderProfile({ provider, session, onBack, onLogin }) {
 
   async function submitRequest(event) {
     event.preventDefault()
-    if (session?.user?.role !== 'CUSTOMER') { setRequestError('Sign in with a customer account to send this request.'); onLogin(); return }
+    if (session?.user?.role !== 'CUSTOMER') {
+      setRequestError('Sign in with a customer account to send this request.')
+      if (!session?.user) onLogin()
+      return
+    }
     const categoryId = provider.categoryIds?.[0]
     if (!categoryId) { setRequestError('This provider has no available service category. Please use the main request form.'); return }
     setRequestBusy(true); setRequestError('')
@@ -44,7 +48,7 @@ function ProviderProfile({ provider, session, onBack, onLogin }) {
             <button className="button profile-quote-button" type="button" onClick={() => { setRequestOpen(true); setSubmitted(false) }}>Request a quote</button>
           </section>
 
-          {submitted && <div className="request-confirmation" role="status"><strong>Request saved</strong><span>Your request is ready. Sign in to send it to {provider.name}.</span><button type="button" onClick={onLogin}>Log in to continue</button></div>}
+          {submitted && <div className="request-confirmation" role="status"><strong>Request sent</strong><span>Your request was sent to {provider.name}. You can track responses from your customer workspace.</span></div>}
 
           <section className="profile-section-card"><h2>About this professional</h2><p>{provider.description || `${provider.name} provides trusted ${provider.role.toLowerCase()} services. Contact the team to describe your project and receive a quotation tailored to the work.`}</p><div className="profile-facts"><div><span>Experience</span><strong>{provider.yearsExperience ? `${provider.yearsExperience} years` : 'Experienced team'}</strong></div><div><span>Service area</span><strong>{provider.area || 'Sri Lanka'}</strong></div><div><span>Starting price</span><strong>{provider.price || 'Quote on request'}</strong></div></div></section>
 
