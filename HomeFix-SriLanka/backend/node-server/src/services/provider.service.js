@@ -1,6 +1,7 @@
 import { fail } from '../utils/errors.js';
 import { sid } from '../utils/http.js';
 import { parseStringArray, parseUrls, requireText } from '../utils/validators.js';
+import { queryEnum, queryText, searchPattern } from '../utils/admin-query.js';
 
 export function publicProvider(provider) {
   const {
@@ -194,8 +195,26 @@ export function createProviderService({
     return sid({ ...updatedDoc, _id: old._id });
   }
 
-  async function listPendingForAdmin() {
-    const list = await providerRepository.listPendingForAdmin();
+  async function listForAdmin(query = {}) {
+    const filter = {};
+    const verificationStatus = queryEnum(query, 'status', [
+      'PENDING',
+      'APPROVED',
+      'REJECTED',
+      'CHANGES_REQUESTED',
+      'DEACTIVATED',
+    ]);
+    const search = queryText(query, 'search');
+    const area = queryText(query, 'area', 100);
+    const categoryId = queryText(query, 'categoryId', 100);
+    if (verificationStatus) filter.verificationStatus = verificationStatus;
+    if (search) filter.$or = [
+      { businessName: searchPattern(search) },
+      { description: searchPattern(search) },
+    ];
+    if (area) filter.serviceAreas = searchPattern(area);
+    if (categoryId) filter.categoryIds = categoryId;
+    const list = await providerRepository.searchForAdmin(filter);
     return list.map(sid);
   }
 
@@ -232,7 +251,7 @@ export function createProviderService({
     getMyProfile,
     createProfile,
     updateProfile,
-    listPendingForAdmin,
+    listForAdmin,
     verifyProvider,
   };
 }

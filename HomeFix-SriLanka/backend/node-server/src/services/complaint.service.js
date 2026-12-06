@@ -1,6 +1,7 @@
 import { fail } from '../utils/errors.js';
 import { sid } from '../utils/http.js';
 import { parseUrls, requireText } from '../utils/validators.js';
+import { queryEnum, queryText, searchPattern } from '../utils/admin-query.js';
 
 const TARGET_TYPES = ['BOOKING', 'REVIEW', 'PROVIDER', 'ACCOUNT'];
 const ADMIN_STATUSES = ['INVESTIGATING', 'RESOLVED', 'DISMISSED'];
@@ -33,8 +34,20 @@ export function createComplaintService({ complaintRepository, auditRepository, n
     return list.map(sid);
   }
 
-  async function listAll() {
-    const list = await complaintRepository.listAll();
+  async function listAll(query = {}) {
+    const filter = {};
+    const status = queryEnum(query, 'status', ['OPEN', 'INVESTIGATING', 'RESOLVED', 'DISMISSED']);
+    const targetType = queryEnum(query, 'targetType', TARGET_TYPES);
+    const search = queryText(query, 'search');
+    if (status) filter.status = status;
+    if (targetType) filter.targetType = targetType;
+    if (search) filter.$or = [
+      { reason: searchPattern(search) },
+      { outcome: searchPattern(search) },
+      { targetId: searchPattern(search) },
+      { reporterId: searchPattern(search) },
+    ];
+    const list = await complaintRepository.searchForAdmin(filter);
     return list.map(sid);
   }
 

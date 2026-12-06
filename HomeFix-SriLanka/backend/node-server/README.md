@@ -62,6 +62,40 @@ $env:HOMEFIX_ALLOW_MAIN_DATABASE_TEST_SEED = 'true'
 npm run seed:test-accounts
 ```
 
+The OpenAPI 3 specification is in [`openapi.json`](./openapi.json).
+
+## Local Docker and performance check
+
+The Compose stack uses its own MongoDB container and the isolated
+`homefix_performance_test` database. It does not use the Atlas URI in `.env`.
+Generate a temporary JWT key and start the services from this folder:
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$env:HOMEFIX_JWT_SECRET = [Convert]::ToBase64String($bytes)
+docker compose up --build -d
+```
+
+After the API health check passes, seed 10,000 synthetic provider profiles and
+run 100 concurrent clients (10 searches each). The test refuses non-local MongoDB
+or API URLs and only deletes records with its private synthetic user ID prefix:
+
+```powershell
+$env:MONGODB_URI = 'mongodb://127.0.0.1:27018'
+$env:MONGODB_DB_NAME = 'homefix_performance_test'
+$env:HOMEFIX_PERFORMANCE_CONFIRM = 'YES'
+$env:HOMEFIX_PERFORMANCE_API_URL = 'http://127.0.0.1:8081'
+npm run performance:test
+```
+
+The script reports p50/p95/p99/max search latency and exits unsuccessfully if
+p95 is not below 3 seconds. This is a local baseline, not a production or
+100-user distributed-load result. Stop the local services with
+`docker compose down`; use `docker compose down -v` only when intentionally
+removing the local MongoDB and upload volumes.
+
 ## Compatibility
 
 - Uses the current MongoDB database name, collections, and ObjectId strings.
@@ -78,12 +112,17 @@ npm run seed:test-accounts
 - Step 2 account features are included: terms/privacy acceptance (current version `v1.0`), saved locations, favourite providers, forgotten/reset passwords with a 15-minute token, and password-confirmed account anonymization.
 - In-app notifications cover quotations, booking status, provider verification and complaint outcomes; users can list and mark their own notifications as read.
 - Manual location fallback is available without a Google Maps key: `GET /api/locations/districts` returns Sri Lanka districts and common city suggestions, while `POST /api/locations/validate` canonicalizes a district and validates optional latitude/longitude against Sri Lanka's bounding box. City names remain free text so smaller local areas are supported; this is not geocoding or an exact administrative-boundary check.
+- Admin review hide/restore actions recalculate the provider's average rating and visible review count immediately.
+- Admin user management supports `accountStatus` values `ACTIVE`, `WARNED`, and `SUSPENDED`; each moderation transition records the reason, Admin ID, and timestamp. Account deletion sets `DEACTIVATED`, which cannot be reactivated through the Admin moderation endpoint.
+- `GET /api/admin/dashboard` reports total users, customers, providers, requests, bookings, completed jobs, pending provider verifications, and complaints.
+- Admin search endpoints are capped at the newest 100 results: providers accept `status`, `search`, `area`, `categoryId`; requests accept `status`, `search`, `area`, `categoryId`; bookings accept `status` and `search`; complaints accept `status`, `targetType`, `search`; reviews accept `visible`, `rating`, `providerId`, `search`; audit logs accept `action`, `actorId`, `targetType`, `search`, `from`, and `to`. `GET /api/admin/requests` and `GET /api/admin/bookings` are Admin-only.
 - Uploads use private local storage in `HOMEFIX_UPLOAD_DIR` (default `private-uploads`, outside static hosting). The API detects JPEG/PNG/PDF from file signatures, enforces a 5 MiB limit, and stores randomized filenames. Request photos and portfolio uploads accept JPEG/PNG; verification evidence accepts JPEG/PNG/PDF and is served only to its owner or an Admin. Uploaded files can be submitted as `multipart/form-data` using the `file` field:
   - `POST /api/uploads/request-photos` (Customer)
   - `POST /api/uploads/portfolio` (Provider)
   - `POST /api/uploads/verification-evidence` (Provider)
   - `GET /api/uploads/{id}` (owner/Admin; approved portfolio images are public; matching providers can read request photos)
   The returned URL can be attached to a request or provider profile only by its uploader and for the matching upload purpose.
-- Online payments are not included.
+- Payments are recorded in the `payments` MongoDB collection with statuses `PENDING`, `PAID`, `FAILED`, and `REFUNDED`. Customers start a booking checkout, confirm or report the payment-provider result, and can download a receipt after a successful payment. Customers or administrators can refund paid payments. Payment history is private to customers and assigned providers.
+- `CARD`, `MOBILE_WALLET`, and `BANK_TRANSFER` are payment methods only. HomeFix never accepts or stores card details or secrets. Set `HOMEFIX_PAYMENT_PROVIDER` to identify the external provider name (default `SIMULATED`); provider checkout and webhook integration must supply `providerPaymentId` values and should verify provider signatures before changing payment status.
 
 The root frontend proxy still points at port `8080`; keep Java running there until you have verified this API, or use the separate `8081` port for the checks above.

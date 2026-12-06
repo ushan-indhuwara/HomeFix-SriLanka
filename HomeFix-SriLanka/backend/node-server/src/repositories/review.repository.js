@@ -9,8 +9,8 @@ export function createReviewRepository(reviews) {
     listVisibleByProvider(providerId) {
       return reviews.find({ providerId: String(providerId), visible: true }).sort({ createdAt: -1 }).toArray();
     },
-    listForAdmin() {
-      return reviews.find().sort({ createdAt: -1 }).limit(200).toArray();
+    searchForAdmin(filter) {
+      return reviews.find(filter).sort({ createdAt: -1 }).limit(100).toArray();
     },
     updateVisibility(id, patch) {
       const _id = idOf(id);

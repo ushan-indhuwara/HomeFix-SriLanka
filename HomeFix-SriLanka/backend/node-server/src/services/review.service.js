@@ -1,5 +1,6 @@
 import { fail } from '../utils/errors.js';
 import { sid } from '../utils/http.js';
+import { summarizeReviewRatings } from '../utils/review-rating.js';
 
 export function createReviewService({ reviewRepository, requestRepository, providerRepository }) {
   async function createReview(userId, body) {
@@ -30,11 +31,8 @@ export function createReviewService({ reviewRepository, requestRepository, provi
     }
 
     const visibleReviews = await reviewRepository.listVisibleByProvider(created.providerId);
-    const avg =
-      visibleReviews.length > 0
-        ? visibleReviews.reduce((sum, item) => sum + item.rating, 0) / visibleReviews.length
-        : 0;
-    await providerRepository.updateRatingSummary(created.providerId, avg, visibleReviews.length);
+    const { ratingAverage, reviewCount } = summarizeReviewRatings(visibleReviews);
+    await providerRepository.updateRatingSummary(created.providerId, ratingAverage, reviewCount);
 
     return sid(created);
   }

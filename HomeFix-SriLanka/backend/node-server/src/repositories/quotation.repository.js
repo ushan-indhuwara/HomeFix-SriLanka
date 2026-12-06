@@ -2,6 +2,11 @@ import { idOf } from '../utils/validators.js';
 
 export function createQuotationRepository(quotations) {
   return {
+    findById(id) {
+      const _id = idOf(id);
+      if (!_id) return Promise.resolve(null);
+      return quotations.findOne({ _id });
+    },
     findByRequestAndProvider(requestId, providerId) {
       return quotations.findOne({ requestId: String(requestId), providerId: String(providerId) });
     },

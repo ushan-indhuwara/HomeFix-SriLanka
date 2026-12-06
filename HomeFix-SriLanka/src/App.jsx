@@ -152,6 +152,86 @@ function App() {
   })
   const [authError, setAuthError] = useState('')
   const [authLoading, setAuthLoading] = useState(false)
+  const [bookings, setBookings] = useState([])
+  const [payments, setPayments] = useState([])
+  const [paymentMessage, setPaymentMessage] = useState('')
+  const [requests, setRequests] = useState([])
+  const [quotations, setQuotations] = useState([])
+  const [providerRequests, setProviderRequests] = useState([])
+  const [providerQuotations, setProviderQuotations] = useState([])
+  const [accountMessage, setAccountMessage] = useState('')
+  const [requestForm, setRequestForm] = useState({
+    categoryId: '',
+    description: '',
+    area: '',
+    address: '',
+    contactPreference: 'PHONE',
+    preferredDateTime: '',
+  })
+  const [quoteModal, setQuoteModal] = useState(null)
+  const [quoteForm, setQuoteForm] = useState({
+    priceLkr: '',
+    workScope: '',
+    proposedDateTime: '',
+    expiresAt: '',
+  })
+  const [reviewForm, setReviewForm] = useState({})
+
+  useEffect(() => {
+    if (!session?.accessToken) {
+      setBookings([])
+      setPayments([])
+      return
+    }
+    let active = true
+    async function loadAccountActivity() {
+      try {
+        const requests = [api('/payments/mine')]
+        if (session.user?.role === 'CUSTOMER' || session.user?.role === 'PROVIDER') {
+          requests.push(api('/bookings/mine'))
+        }
+        const [paymentList, bookingList = []] = await Promise.all(requests)
+        if (!active) return
+        setPayments(Array.isArray(paymentList) ? paymentList : [])
+        setBookings(Array.isArray(bookingList) ? bookingList : [])
+
+        if (session.user.role === 'CUSTOMER') {
+          const customerRequests = await api('/requests/mine')
+          if (active) setRequests(Array.isArray(customerRequests) ? customerRequests : [])
+          const eligibleRequests = (customerRequests || []).filter((item) =>
+            ['OPEN', 'QUOTED'].includes(item.status),
+          )
+          const quoteLists = await Promise.all(
+            eligibleRequests.map((item) =>
+              api(`/requests/${item.id}/quotations`).catch(() => []),
+            ),
+          )
+          if (active) {
+            setQuotations(
+              eligibleRequests.flatMap((item, index) =>
+                quoteLists[index].map((quote) => ({ ...quote, requestId: item.id })),
+              ),
+            )
+          }
+        } else if (session.user.role === 'PROVIDER') {
+          const [availableRequests, submittedQuotes] = await Promise.all([
+            api('/provider/requests'),
+            api('/provider/quotations'),
+          ])
+          if (active) {
+            setProviderRequests(Array.isArray(availableRequests) ? availableRequests : [])
+            setProviderQuotations(Array.isArray(submittedQuotes) ? submittedQuotes : [])
+          }
+        }
+      } catch (error) {
+        if (active) setPaymentMessage(error.message)
+      }
+    }
+    loadAccountActivity()
+    return () => {
+      active = false
+    }
+  }, [session?.accessToken, session?.user?.role])
 
   useEffect(() => {
     let active = true
@@ -272,6 +352,182 @@ function App() {
     setSession(null)
   }
 
+  async function handlePay(bookingId) {
+    setPaymentMessage('')
+    try {
+      const checkout = await api(`/payments/bookings/${bookingId}/checkout`, {
+        method: 'POST',
+        body: jsonBody({ method: 'MOBILE_WALLET' }),
+      })
+      const payment = await api(`/payments/bookings/${bookingId}/confirm`, {
+        method: 'POST',
+        body: jsonBody({
+          providerPaymentId: checkout.providerPaymentId,
+          outcome: 'PAID',
+        }),
+      })
+      setPayments((current) => [
+        payment,
+        ...current.filter((item) => item.bookingId !== payment.bookingId),
+      ])
+      setPaymentMessage(`Payment received. Receipt ${payment.receipt.receiptNumber}`)
+    } catch (error) {
+      setPaymentMessage(error.message)
+    }
+  }
+
+  async function handleRefund(bookingId) {
+    setPaymentMessage('')
+    try {
+      const payment = await api(`/payments/bookings/${bookingId}/refund`, {
+        method: 'POST',
+        body: jsonBody({ reason: 'Customer requested refund' }),
+      })
+      setPayments((current) => [
+        payment,
+        ...current.filter((item) => item.bookingId !== payment.bookingId),
+      ])
+      setPaymentMessage(`Refund processed: ${payment.refund.refundReference}`)
+    } catch (error) {
+      setPaymentMessage(error.message)
+    }
+  }
+
+  async function refreshMarketplace() {
+    if (!session?.user) return
+    setAccountMessage('')
+    try {
+      if (session.user.role === 'CUSTOMER') {
+        const customerRequests = await api('/requests/mine')
+        setRequests(Array.isArray(customerRequests) ? customerRequests : [])
+        const eligibleRequests = (customerRequests || []).filter((item) =>
+          ['OPEN', 'QUOTED'].includes(item.status),
+        )
+        const quoteLists = await Promise.all(
+          eligibleRequests.map((item) =>
+            api(`/requests/${item.id}/quotations`).catch(() => []),
+          ),
+        )
+        setQuotations(
+          eligibleRequests.flatMap((item, index) =>
+            quoteLists[index].map((quote) => ({ ...quote, requestId: item.id })),
+          ),
+        )
+        setBookings(await api('/bookings/mine'))
+      } else if (session.user.role === 'PROVIDER') {
+        setProviderRequests(await api('/provider/requests'))
+        setProviderQuotations(await api('/provider/quotations'))
+        setBookings(await api('/bookings/mine'))
+      }
+    } catch (error) {
+      setAccountMessage(error.message)
+    }
+  }
+
+  async function handleCreateRequest(event) {
+    event.preventDefault()
+    setAccountMessage('')
+    try {
+      const created = await api('/requests', {
+        method: 'POST',
+        body: jsonBody({
+          ...requestForm,
+          photoUrls: [],
+        }),
+      })
+      setRequests((current) => [created, ...current])
+      setRequestForm({
+        categoryId: '',
+        description: '',
+        area: '',
+        address: '',
+        contactPreference: 'PHONE',
+        preferredDateTime: '',
+      })
+      setAccountMessage('Service request submitted. Providers can now submit quotations.')
+      await refreshMarketplace()
+    } catch (error) {
+      setAccountMessage(error.message)
+    }
+  }
+
+  async function handleAcceptQuotation(quotationId) {
+    setAccountMessage('')
+    try {
+      const booking = await api(`/quotations/${quotationId}/accept`, {
+        method: 'POST',
+      })
+      setAccountMessage(`Booking confirmed: ${booking.id}`)
+      await refreshMarketplace()
+    } catch (error) {
+      setAccountMessage(error.message)
+    }
+  }
+
+  function openQuoteModal(request) {
+    setQuoteModal(request)
+    setQuoteForm({
+      priceLkr: '',
+      workScope: '',
+      proposedDateTime: '',
+      expiresAt: '',
+      notes: '',
+    })
+  }
+
+  async function handleSubmitQuotation(event) {
+    event.preventDefault()
+    setAccountMessage('')
+    try {
+      await api(`/requests/${quoteModal.id}/quotations`, {
+        method: 'POST',
+        body: jsonBody({
+          ...quoteForm,
+          priceLkr: Number(quoteForm.priceLkr),
+        }),
+      })
+      setQuoteModal(null)
+      setAccountMessage('Quotation submitted to the customer.')
+      await refreshMarketplace()
+    } catch (error) {
+      setAccountMessage(error.message)
+    }
+  }
+
+  async function handleBookingStatus(bookingId, status) {
+    setAccountMessage('')
+    try {
+      await api(`/bookings/${bookingId}/status`, {
+        method: 'PATCH',
+        body: jsonBody({ status, reason: `Updated to ${status}` }),
+      })
+      setAccountMessage(`Booking updated to ${status}.`)
+      await refreshMarketplace()
+    } catch (error) {
+      setAccountMessage(error.message)
+    }
+  }
+
+  async function handleReview(bookingId, event) {
+    event.preventDefault()
+    setAccountMessage('')
+    const review = reviewForm[bookingId] || {}
+    try {
+      await api('/reviews', {
+        method: 'POST',
+        body: jsonBody({
+          bookingId,
+          rating: Number(review.rating),
+          comment: review.comment || '',
+        }),
+      })
+      setAccountMessage('Review submitted successfully.')
+      await refreshMarketplace()
+    } catch (error) {
+      setAccountMessage(error.message)
+    }
+  }
+
   return (
     <div className="page-shell">
       <header className="site-header">
@@ -292,6 +548,12 @@ function App() {
           <a href="#services">Services</a>
           <a href="#how-it-works">How it works</a>
           <a href="#professionals">Providers</a>
+          {session?.user ? (
+            <>
+              <a href="#marketplace">Jobs</a>
+              <a href="#payments">Payments</a>
+            </>
+          ) : null}
           <a href="#verify">Trust & safety</a>
         </nav>
 
@@ -478,6 +740,266 @@ function App() {
           )}
         </section>
 
+        {session?.user ? (
+          <section className="section-block marketplace-section" id="marketplace">
+            <div className="section-heading compact">
+              <h2>{session.user.role === 'CUSTOMER' ? 'My service requests' : 'Provider jobs'}</h2>
+            </div>
+            {accountMessage ? <p className="status-note">{accountMessage}</p> : null}
+
+            {session.user.role === 'CUSTOMER' ? (
+              <>
+                <form className="request-form" onSubmit={handleCreateRequest}>
+                  <label className="auth-field">
+                    <span>Service</span>
+                    <select
+                      required
+                      value={requestForm.categoryId}
+                      onChange={(e) => setRequestForm({ ...requestForm, categoryId: e.target.value })}
+                    >
+                      <option value="">Choose a service</option>
+                      {services.map((service) => (
+                        <option key={service.id} value={service.id}>{service.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="auth-field">
+                    <span>Area</span>
+                    <input
+                      required
+                      value={requestForm.area}
+                      onChange={(e) => setRequestForm({ ...requestForm, area: e.target.value })}
+                      placeholder="Colombo 05"
+                    />
+                  </label>
+                  <label className="auth-field">
+                    <span>Address</span>
+                    <input
+                      required
+                      value={requestForm.address}
+                      onChange={(e) => setRequestForm({ ...requestForm, address: e.target.value })}
+                      placeholder="Street address"
+                    />
+                  </label>
+                  <label className="auth-field">
+                    <span>Preferred date and time</span>
+                    <input
+                      required
+                      type="datetime-local"
+                      value={requestForm.preferredDateTime}
+                      onChange={(e) => setRequestForm({ ...requestForm, preferredDateTime: e.target.value })}
+                    />
+                  </label>
+                  <label className="auth-field">
+                    <span>Contact preference</span>
+                    <select
+                      value={requestForm.contactPreference}
+                      onChange={(e) => setRequestForm({ ...requestForm, contactPreference: e.target.value })}
+                    >
+                      <option value="PHONE">Phone</option>
+                      <option value="EMAIL">Email</option>
+                    </select>
+                  </label>
+                  <label className="auth-field request-description">
+                    <span>Job description</span>
+                    <textarea
+                      required
+                      maxLength={3000}
+                      value={requestForm.description}
+                      onChange={(e) => setRequestForm({ ...requestForm, description: e.target.value })}
+                      placeholder="Describe the work you need"
+                    />
+                  </label>
+                  <button type="submit" className="search-button">Submit service request</button>
+                </form>
+
+                <div className="marketplace-list">
+                  {requests.map((request) => (
+                    <article className="marketplace-card" key={request.id}>
+                      <div>
+                        <strong>{request.description}</strong>
+                        <p>{request.area} · {request.status}</p>
+                      </div>
+                      {quotations.filter((quote) => quote.requestId === request.id).map((quote) => (
+                        <div className="quotation-row" key={quote.id}>
+                          <span>LKR {Number(quote.priceLkr).toLocaleString()}</span>
+                          <span>{quote.workScope}</span>
+                          {quote.status === 'ACTIVE' ? (
+                            <button type="button" className="text-button" onClick={() => handleAcceptQuotation(quote.id)}>
+                              Accept
+                            </button>
+                          ) : (
+                            <span>{quote.status}</span>
+                          )}
+                        </div>
+                      ))}
+                    </article>
+                  ))}
+                  {requests.length === 0 ? <p className="status-note">Submit a request to begin.</p> : null}
+                </div>
+
+                <h3 className="subsection-title">My bookings</h3>
+                <div className="marketplace-list">
+                  {bookings.map((booking) => {
+                    const review = reviewForm[booking.id] || {}
+                    return (
+                      <article className="marketplace-card" key={booking.id}>
+                        <div>
+                          <strong>{booking.description}</strong>
+                          <p>{booking.area} · {booking.status}</p>
+                        </div>
+                        {booking.status === 'AWAITING_CUSTOMER_CONFIRMATION' ? (
+                          <div className="booking-actions">
+                            <button type="button" className="text-button" onClick={() => handleBookingStatus(booking.id, 'COMPLETED')}>
+                              Confirm completion
+                            </button>
+                            <button type="button" className="text-button" onClick={() => handleBookingStatus(booking.id, 'DISPUTED')}>
+                              Report dispute
+                            </button>
+                          </div>
+                        ) : null}
+                        {booking.status === 'COMPLETED' ? (
+                          <form className="review-form" onSubmit={(event) => handleReview(booking.id, event)}>
+                            <select
+                              required
+                              value={review.rating || ''}
+                              onChange={(e) => setReviewForm({
+                                ...reviewForm,
+                                [booking.id]: { ...review, rating: e.target.value },
+                              })}
+                            >
+                              <option value="">Rating</option>
+                              {[1, 2, 3, 4, 5].map((rating) => (
+                                <option key={rating} value={rating}>{rating} star</option>
+                              ))}
+                            </select>
+                            <input
+                              maxLength={2000}
+                              value={review.comment || ''}
+                              onChange={(e) => setReviewForm({
+                                ...reviewForm,
+                                [booking.id]: { ...review, comment: e.target.value },
+                              })}
+                              placeholder="Review comment"
+                            />
+                            <button type="submit" className="text-button">Submit review</button>
+                          </form>
+                        ) : null}
+                      </article>
+                    )
+                  })}
+                  {bookings.length === 0 ? <p className="status-note">No bookings yet.</p> : null}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="marketplace-list">
+                  {providerRequests.map((request) => (
+                    <article className="marketplace-card" key={request.id}>
+                      <div>
+                        <strong>{request.description}</strong>
+                        <p>{request.area} · {request.status}</p>
+                      </div>
+                      <button type="button" className="text-button" onClick={() => openQuoteModal(request)}>
+                        Submit quotation
+                      </button>
+                    </article>
+                  ))}
+                  {providerRequests.length === 0 ? <p className="status-note">No matching open requests.</p> : null}
+                </div>
+
+                <h3 className="subsection-title">My quotations</h3>
+                <div className="marketplace-list">
+                  {providerQuotations.map((quote) => (
+                    <article className="marketplace-card" key={quote.id}>
+                      <div>
+                        <strong>LKR {Number(quote.priceLkr).toLocaleString()}</strong>
+                        <p>{quote.status} · {quote.workScope}</p>
+                      </div>
+                    </article>
+                  ))}
+                  {providerQuotations.length === 0 ? <p className="status-note">No quotations submitted.</p> : null}
+                </div>
+
+                <h3 className="subsection-title">My bookings</h3>
+                <div className="marketplace-list">
+                  {bookings.map((booking) => (
+                    <article className="marketplace-card" key={booking.id}>
+                      <div>
+                        <strong>{booking.description}</strong>
+                        <p>{booking.area} · {booking.status}</p>
+                      </div>
+                      {booking.status === 'CONFIRMED' ? (
+                        <button type="button" className="text-button" onClick={() => handleBookingStatus(booking.id, 'SCHEDULED')}>
+                          Mark scheduled
+                        </button>
+                      ) : null}
+                      {booking.status === 'SCHEDULED' ? (
+                        <button type="button" className="text-button" onClick={() => handleBookingStatus(booking.id, 'IN_PROGRESS')}>
+                          Start work
+                        </button>
+                      ) : null}
+                      {booking.status === 'IN_PROGRESS' ? (
+                        <button type="button" className="text-button" onClick={() => handleBookingStatus(booking.id, 'AWAITING_CUSTOMER_CONFIRMATION')}>
+                          Work completed
+                        </button>
+                      ) : null}
+                    </article>
+                  ))}
+                  {bookings.length === 0 ? <p className="status-note">No assigned bookings.</p> : null}
+                </div>
+              </>
+            )}
+          </section>
+        ) : null}
+
+        {session?.user ? (
+          <section className="section-block payments-section" id="payments">
+            <div className="section-heading compact">
+              <h2>Payments</h2>
+            </div>
+            {paymentMessage ? <p className="status-note">{paymentMessage}</p> : null}
+            {session.user.role === 'CUSTOMER' ? (
+              <div className="payments-list">
+                {bookings.map((booking) => {
+                  const payment = payments.find((item) => item.bookingId === booking.id)
+                  return (
+                    <article className="payment-card" key={booking.id}>
+                      <div>
+                        <strong>Booking {booking.id.slice(0, 8)}</strong>
+                        <p>Status: {payment?.status || 'NOT_STARTED'}</p>
+                        {payment?.receipt ? <p>Receipt: {payment.receipt.receiptNumber}</p> : null}
+                      </div>
+                      {payment?.status === 'PAID' ? (
+                        <button type="button" className="text-button" onClick={() => handleRefund(booking.id)}>
+                          Request refund
+                        </button>
+                      ) : payment?.status !== 'REFUNDED' ? (
+                        <button type="button" className="text-button" onClick={() => handlePay(booking.id)}>
+                          {payment?.status === 'FAILED' ? 'Retry payment' : 'Pay now'}
+                        </button>
+                      ) : null}
+                    </article>
+                  )
+                })}
+                {bookings.length === 0 ? <p className="status-note">No bookings to pay yet.</p> : null}
+              </div>
+            ) : (
+              <div className="payments-list">
+                {payments.map((payment) => (
+                  <article className="payment-card" key={payment.id}>
+                    <div>
+                      <strong>{payment.currency} {Number(payment.amountLkr).toLocaleString()}</strong>
+                      <p>Status: {payment.status}</p>
+                    </div>
+                  </article>
+                ))}
+                {payments.length === 0 ? <p className="status-note">No payment history yet.</p> : null}
+              </div>
+            )}
+          </section>
+        ) : null}
+
         <section className="section-block verify-section" id="verify">
           <div className="verify-copy">
             <h2>What does “Verified” mean on HomeFix?</h2>
@@ -539,6 +1061,66 @@ function App() {
           ))}
         </div>
       </footer>
+
+      {quoteModal ? (
+        <div className="modal-backdrop" role="dialog" aria-modal="true">
+          <div className="auth-modal">
+            <div className="auth-modal-header">
+              <h3>Submit quotation</h3>
+              <button type="button" className="close-btn" onClick={() => setQuoteModal(null)}>✕</button>
+            </div>
+            <p className="status-note">{quoteModal.description}</p>
+            <form className="auth-form" onSubmit={handleSubmitQuotation}>
+              <label className="auth-field">
+                <span>Price (LKR)</span>
+                <input
+                  required
+                  type="number"
+                  min="1"
+                  value={quoteForm.priceLkr}
+                  onChange={(e) => setQuoteForm({ ...quoteForm, priceLkr: e.target.value })}
+                />
+              </label>
+              <label className="auth-field">
+                <span>Work scope</span>
+                <textarea
+                  required
+                  maxLength={3000}
+                  value={quoteForm.workScope}
+                  onChange={(e) => setQuoteForm({ ...quoteForm, workScope: e.target.value })}
+                />
+              </label>
+              <label className="auth-field">
+                <span>Proposed date and time</span>
+                <input
+                  required
+                  type="datetime-local"
+                  value={quoteForm.proposedDateTime}
+                  onChange={(e) => setQuoteForm({ ...quoteForm, proposedDateTime: e.target.value })}
+                />
+              </label>
+              <label className="auth-field">
+                <span>Quotation expiry</span>
+                <input
+                  required
+                  type="datetime-local"
+                  value={quoteForm.expiresAt}
+                  onChange={(e) => setQuoteForm({ ...quoteForm, expiresAt: e.target.value })}
+                />
+              </label>
+              <label className="auth-field">
+                <span>Notes</span>
+                <input
+                  maxLength={1000}
+                  value={quoteForm.notes || ''}
+                  onChange={(e) => setQuoteForm({ ...quoteForm, notes: e.target.value })}
+                />
+              </label>
+              <button type="submit" className="search-button">Send quotation</button>
+            </form>
+          </div>
+        </div>
+      ) : null}
 
       {authMode ? (
         <div className="modal-backdrop" role="dialog" aria-modal="true">

@@ -9,10 +9,13 @@ export function sid(doc) {
 }
 
 export function safeUser(user) {
+  const accountStatus = user.accountStatus ||
+    (user.deletedAt ? 'DEACTIVATED' : user.active === false ? 'SUSPENDED' : 'ACTIVE');
   return {
     id: String(user._id ?? user.id),
     email: user.email,
     role: user.role,
+    accountStatus,
     displayName: user.displayName ?? null,
     phoneNumber: user.phoneNumber ?? null,
     savedLocations: Array.isArray(user.savedLocations) ? user.savedLocations : [],

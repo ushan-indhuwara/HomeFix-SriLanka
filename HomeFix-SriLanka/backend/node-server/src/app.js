@@ -20,6 +20,7 @@ import { createAdminProfileRepository } from './repositories/admin-profile.repos
 import { createMessageRepository } from './repositories/message.repository.js';
 import { createNotificationRepository } from './repositories/notification.repository.js';
 import { createUploadRepository } from './repositories/upload.repository.js';
+import { createPaymentRepository } from './repositories/payment.repository.js';
 import { createAuthService } from './services/auth.service.js';
 import { createServiceCategoryService } from './services/service-category.service.js';
 import { createProviderService } from './services/provider.service.js';
@@ -36,6 +37,7 @@ import { createMessageService } from './services/message.service.js';
 import { createNotificationService } from './services/notification.service.js';
 import { createUploadService } from './services/upload.service.js';
 import { createLocationService } from './services/location.service.js';
+import { createPaymentService } from './services/payment.service.js';
 import { createHealthController } from './controllers/health.controller.js';
 import { createAuthController } from './controllers/auth.controller.js';
 import { createServiceCategoryController } from './controllers/service-category.controller.js';
@@ -48,6 +50,7 @@ import { createMessageController } from './controllers/message.controller.js';
 import { createNotificationController } from './controllers/notification.controller.js';
 import { createUploadController } from './controllers/upload.controller.js';
 import { createLocationController } from './controllers/location.controller.js';
+import { createPaymentController } from './controllers/payment.controller.js';
 import { createUploadMiddleware } from './middleware/upload.js';
 import { createApiRouter } from './routes/api.routes.js';
 
@@ -67,6 +70,7 @@ export function buildRepositories(collections, mongoClient) {
     messageRepository: createMessageRepository(collections.messages),
     notificationRepository: createNotificationRepository(collections.notifications),
     uploadRepository: createUploadRepository(collections.uploads),
+    paymentRepository: createPaymentRepository(collections.payments),
   };
 }
 
@@ -160,6 +164,14 @@ export function createApp({
     requestRepository: repositories.requestRepository,
     uploadDirectory,
   });
+  const paymentService = createPaymentService({
+    paymentRepository: repositories.paymentRepository,
+    requestRepository: repositories.requestRepository,
+    quotationRepository: repositories.quotationRepository,
+    providerRepository: repositories.providerRepository,
+    notificationService,
+    paymentProvider: config.paymentProvider,
+  });
 
   const app = express();
   app.disable('x-powered-by');
@@ -186,6 +198,7 @@ export function createApp({
     messageController: createMessageController({ messageService }),
     notificationController: createNotificationController({ notificationService }),
     uploadController: createUploadController({ uploadService }),
+    paymentController: createPaymentController({ paymentService }),
     uploadMiddleware: createUploadMiddleware(uploadDirectory),
     locationController: createLocationController({ locationService }),
     authMiddleware: createAuthMiddleware({

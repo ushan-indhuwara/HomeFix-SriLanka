@@ -1,0 +1,218 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "HomeFix Sri Lanka API",
+    "version": "1.0.0",
+    "description": "REST API for customers, providers, and administrators. JSON responses use { success, message, data }. Multipart upload routes accept a single file field named file (maximum 5 MiB)."
+  },
+  "servers": [
+    { "url": "http://localhost:8081", "description": "Local Node backend" }
+  ],
+  "security": [{ "BearerAuth": [] }],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "healthCheck",
+        "security": [],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "operationId": "register",
+        "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegisterRequest" } } } },
+        "responses": { "201": { "$ref": "#/components/responses/Ok" }, "400": { "$ref": "#/components/responses/BadRequest" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "login",
+        "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginRequest" } } } },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/auth/forgot-password": {
+      "post": {
+        "operationId": "forgotPassword",
+        "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["email"], "properties": { "email": { "type": "string", "format": "email" } } } } } },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "400": { "$ref": "#/components/responses/BadRequest" } }
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "operationId": "resetPassword",
+        "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["token", "newPassword"], "properties": { "token": { "type": "string" }, "newPassword": { "type": "string", "minLength": 12 } } } } } },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "400": { "$ref": "#/components/responses/BadRequest" } }
+      }
+    },
+    "/api/auth/me": {
+      "get": { "operationId": "getMyProfile", "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" } } },
+      "put": {
+        "operationId": "updateMyProfile",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "displayName": { "type": "string" }, "phoneNumber": { "type": "string" }, "savedLocations": { "type": "array", "items": { "$ref": "#/components/schemas/SavedLocation" } } } } } } },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "400": { "$ref": "#/components/responses/BadRequest" } }
+      },
+      "delete": {
+        "operationId": "requestAccountDeletion",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["password"], "properties": { "password": { "type": "string", "writeOnly": true }, "reason": { "type": "string" } } } } } },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/services": {
+      "get": { "operationId": "listServices", "security": [], "responses": { "200": { "$ref": "#/components/responses/Ok" } } }
+    },
+    "/api/admin/services": {
+      "post": {
+        "operationId": "createService",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ServiceCategory" } } } },
+        "responses": { "201": { "$ref": "#/components/responses/Ok" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      }
+    },
+    "/api/admin/services/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "put": { "operationId": "updateService", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ServiceCategory" } } } }, "responses": { "200": { "$ref": "#/components/responses/Ok" } } }
+    },
+    "/api/admin/services/{id}/active": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "patch": { "operationId": "setServiceActive", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["active"], "properties": { "active": { "type": "boolean" } } } } } }, "responses": { "200": { "$ref": "#/components/responses/Ok" } } }
+    },
+    "/api/providers": {
+      "get": {
+        "operationId": "searchProviders",
+        "security": [],
+        "parameters": [
+          { "name": "categoryId", "in": "query", "schema": { "type": "string" } },
+          { "name": "categoryIds", "in": "query", "schema": { "type": "string" } },
+          { "name": "area", "in": "query", "schema": { "type": "string" } },
+          { "name": "areas", "in": "query", "schema": { "type": "string" } },
+          { "name": "minRating", "in": "query", "schema": { "type": "number", "minimum": 0, "maximum": 5 } },
+          { "name": "maxRating", "in": "query", "schema": { "type": "number", "minimum": 0, "maximum": 5 } },
+          { "name": "minPriceLkr", "in": "query", "schema": { "type": "number", "minimum": 0 } },
+          { "name": "maxPriceLkr", "in": "query", "schema": { "type": "number", "minimum": 0 } },
+          { "name": "minExperience", "in": "query", "schema": { "type": "integer", "minimum": 0 } },
+          { "name": "maxExperience", "in": "query", "schema": { "type": "integer", "minimum": 0 } },
+          { "name": "availability", "in": "query", "schema": { "type": "string" } },
+          { "name": "sort", "in": "query", "schema": { "type": "string", "enum": ["rating", "price", "experience"] } },
+          { "name": "order", "in": "query", "schema": { "type": "string", "enum": ["asc", "desc"] } }
+        ],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "400": { "$ref": "#/components/responses/BadRequest" } }
+      }
+    },
+    "/api/providers/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "get": { "operationId": "getProvider", "security": [], "responses": { "200": { "$ref": "#/components/responses/Ok" }, "404": { "$ref": "#/components/responses/NotFound" } } }
+    },
+    "/api/providers/profile": {
+      "post": { "operationId": "createProviderProfile", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProviderProfile" } } } }, "responses": { "201": { "$ref": "#/components/responses/Ok" }, "403": { "$ref": "#/components/responses/Forbidden" } } },
+      "put": { "operationId": "updateProviderProfile", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProviderProfile" } } } }, "responses": { "200": { "$ref": "#/components/responses/Ok" } } }
+    },
+    "/api/providers/profile/me": { "get": { "operationId": "getMyProviderProfile", "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/providers/{providerId}/reviews": {
+      "parameters": [{ "name": "providerId", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "get": { "operationId": "listProviderReviews", "security": [], "responses": { "200": { "$ref": "#/components/responses/Ok" } } }
+    },
+    "/api/favourites": { "get": { "operationId": "listFavourites", "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/favourites/{providerId}": {
+      "parameters": [{ "name": "providerId", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "post": { "operationId": "addFavourite", "responses": { "201": { "$ref": "#/components/responses/Ok" } } },
+      "delete": { "operationId": "removeFavourite", "responses": { "200": { "$ref": "#/components/responses/Ok" } } }
+    },
+    "/api/requests": {
+      "post": { "operationId": "createRequest", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RequestInput" } } } }, "responses": { "201": { "$ref": "#/components/responses/Ok" }, "400": { "$ref": "#/components/responses/BadRequest" } } }
+    },
+    "/api/requests/drafts": { "post": { "operationId": "createRequestDraft", "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RequestDraft" } } } }, "responses": { "201": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/requests/mine": { "get": { "operationId": "listMyRequests", "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/requests/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "get": { "operationId": "getRequest", "responses": { "200": { "$ref": "#/components/responses/Ok" } } },
+      "patch": { "operationId": "updateRequestDraft", "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RequestDraft" } } } }, "responses": { "200": { "$ref": "#/components/responses/Ok" } } }
+    },
+    "/api/requests/{id}/submit": { "parameters": [{ "$ref": "#/components/parameters/Id" }], "post": { "operationId": "submitRequestDraft", "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/requests/{id}/cancel": { "parameters": [{ "$ref": "#/components/parameters/Id" }], "post": { "operationId": "cancelRequest", "requestBody": { "content": { "application/json": { "schema": { "type": "object", "required": ["reason"], "properties": { "reason": { "type": "string" } } } } } }, "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/requests/{id}/quotations": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "get": { "operationId": "listRequestQuotations", "responses": { "200": { "$ref": "#/components/responses/Ok" } } },
+      "post": { "operationId": "submitQuotation", "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/QuotationInput" } } } }, "responses": { "201": { "$ref": "#/components/responses/Ok" } } }
+    },
+    "/api/provider/requests": { "get": { "operationId": "listMatchingRequests", "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/provider/quotations": { "get": { "operationId": "listProviderQuotations", "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/quotations/{id}/withdraw": { "parameters": [{ "$ref": "#/components/parameters/Id" }], "post": { "operationId": "withdrawQuotation", "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/quotations/{id}/accept": { "parameters": [{ "$ref": "#/components/parameters/Id" }], "post": { "operationId": "acceptQuotation", "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/bookings/mine": { "get": { "operationId": "listMyBookings", "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/bookings/{id}/status": { "parameters": [{ "$ref": "#/components/parameters/Id" }], "patch": { "operationId": "updateBookingStatus", "requestBody": { "content": { "application/json": { "schema": { "type": "object", "required": ["status", "reason"], "properties": { "status": { "type": "string" }, "reason": { "type": "string" } } } } } }, "responses": { "200": { "$ref": "#/components/responses/Ok" }, "409": { "$ref": "#/components/responses/Conflict" } } } },
+    "/api/payments/mine": { "get": { "operationId": "listMyPayments", "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/payments/{id}/receipt": { "parameters": [{ "$ref": "#/components/parameters/Id" }], "get": { "operationId": "getPaymentReceipt", "responses": { "200": { "$ref": "#/components/responses/Ok" }, "409": { "$ref": "#/components/responses/Conflict" } } } },
+    "/api/payments/bookings/{bookingId}": { "parameters": [{ "name": "bookingId", "in": "path", "required": true, "schema": { "type": "string" } }], "get": { "operationId": "getBookingPayment", "responses": { "200": { "$ref": "#/components/responses/Ok" }, "404": { "$ref": "#/components/responses/NotFound" } } } },
+    "/api/payments/bookings/{bookingId}/checkout": { "parameters": [{ "name": "bookingId", "in": "path", "required": true, "schema": { "type": "string" } }], "post": { "operationId": "createPaymentCheckout", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["method"], "properties": { "method": { "type": "string", "enum": ["CARD", "MOBILE_WALLET", "BANK_TRANSFER"] } } } } } }, "responses": { "201": { "$ref": "#/components/responses/Ok" }, "409": { "$ref": "#/components/responses/Conflict" } } } },
+    "/api/payments/bookings/{bookingId}/confirm": { "parameters": [{ "name": "bookingId", "in": "path", "required": true, "schema": { "type": "string" } }], "post": { "operationId": "confirmPayment", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["providerPaymentId", "outcome"], "properties": { "providerPaymentId": { "type": "string" }, "outcome": { "type": "string", "enum": ["PAID", "FAILED"] }, "reason": { "type": "string", "maxLength": 500 } } } } } }, "responses": { "200": { "$ref": "#/components/responses/Ok" }, "409": { "$ref": "#/components/responses/Conflict" } } } },
+    "/api/payments/bookings/{bookingId}/refund": { "parameters": [{ "name": "bookingId", "in": "path", "required": true, "schema": { "type": "string" } }], "post": { "operationId": "refundPayment", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["reason"], "properties": { "reason": { "type": "string", "minLength": 1, "maxLength": 500 } } } } } }, "responses": { "200": { "$ref": "#/components/responses/Ok" }, "409": { "$ref": "#/components/responses/Conflict" } } } },
+    "/api/bookings/{id}/messages": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "get": { "operationId": "listBookingMessages", "parameters": [{ "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100 } }, { "name": "before", "in": "query", "schema": { "type": "string" } }], "responses": { "200": { "$ref": "#/components/responses/Ok" } } },
+      "post": { "operationId": "sendBookingMessage", "requestBody": { "content": { "application/json": { "schema": { "type": "object", "required": ["content"], "properties": { "content": { "type": "string", "maxLength": 2000 } } } } } }, "responses": { "201": { "$ref": "#/components/responses/Ok" } } }
+    },
+    "/api/reviews": { "post": { "operationId": "createReview", "requestBody": { "content": { "application/json": { "schema": { "type": "object", "required": ["bookingId", "rating"], "properties": { "bookingId": { "type": "string" }, "rating": { "type": "integer", "minimum": 1, "maximum": 5 }, "comment": { "type": "string" } } } } } }, "responses": { "201": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/complaints": { "post": { "operationId": "createComplaint", "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ComplaintInput" } } } }, "responses": { "201": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/complaints/mine": { "get": { "operationId": "listMyComplaints", "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/notifications": { "get": { "operationId": "listNotifications", "parameters": [{ "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100 } }, { "name": "before", "in": "query", "schema": { "type": "string" } }], "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/notifications/{id}/read": { "parameters": [{ "$ref": "#/components/parameters/Id" }], "patch": { "operationId": "markNotificationRead", "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/uploads/request-photos": { "post": { "operationId": "uploadRequestPhoto", "requestBody": { "$ref": "#/components/requestBodies/Upload" }, "responses": { "201": { "$ref": "#/components/responses/Ok" }, "413": { "$ref": "#/components/responses/BadRequest" } } } },
+    "/api/uploads/portfolio": { "post": { "operationId": "uploadPortfolioImage", "requestBody": { "$ref": "#/components/requestBodies/Upload" }, "responses": { "201": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/uploads/verification-evidence": { "post": { "operationId": "uploadVerificationEvidence", "requestBody": { "$ref": "#/components/requestBodies/Upload" }, "responses": { "201": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/uploads/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "get": { "operationId": "getUpload", "security": [{}, { "BearerAuth": [] }], "responses": { "200": { "description": "Private content requires owner/Admin access; approved portfolio files may be public.", "content": { "image/jpeg": { "schema": { "type": "string", "format": "binary" } }, "image/png": { "schema": { "type": "string", "format": "binary" } }, "application/pdf": { "schema": { "type": "string", "format": "binary" } } } }, "403": { "$ref": "#/components/responses/Forbidden" } } }
+    },
+    "/api/locations/districts": { "get": { "operationId": "listManualDistricts", "security": [], "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/locations/validate": { "post": { "operationId": "validateLocation", "security": [], "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LocationInput" } } } }, "responses": { "200": { "$ref": "#/components/responses/Ok" }, "400": { "$ref": "#/components/responses/BadRequest" } } } },
+    "/api/admin/dashboard": { "get": { "operationId": "getAdminDashboard", "responses": { "200": { "$ref": "#/components/responses/Ok" }, "403": { "$ref": "#/components/responses/Forbidden" } } } },
+    "/api/admin/providers": { "get": { "operationId": "searchAdminProviders", "parameters": [{ "$ref": "#/components/parameters/Search" }, { "name": "status", "in": "query", "schema": { "type": "string" } }, { "name": "area", "in": "query", "schema": { "type": "string" } }, { "name": "categoryId", "in": "query", "schema": { "type": "string" } }], "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/admin/requests": { "get": { "operationId": "searchAdminRequests", "parameters": [{ "$ref": "#/components/parameters/Search" }, { "name": "status", "in": "query", "schema": { "type": "string" } }, { "name": "area", "in": "query", "schema": { "type": "string" } }, { "name": "categoryId", "in": "query", "schema": { "type": "string" } }], "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/admin/bookings": { "get": { "operationId": "searchAdminBookings", "parameters": [{ "$ref": "#/components/parameters/Search" }, { "name": "status", "in": "query", "schema": { "type": "string" } }], "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/admin/complaints": { "get": { "operationId": "searchAdminComplaints", "parameters": [{ "$ref": "#/components/parameters/Search" }, { "name": "status", "in": "query", "schema": { "type": "string" } }, { "name": "targetType", "in": "query", "schema": { "type": "string" } }], "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/admin/complaints/{id}": { "parameters": [{ "$ref": "#/components/parameters/Id" }], "put": { "operationId": "updateAdminComplaint", "requestBody": { "content": { "application/json": { "schema": { "type": "object", "required": ["status", "notes"], "properties": { "status": { "type": "string", "enum": ["INVESTIGATING", "RESOLVED", "DISMISSED"] }, "notes": { "type": "string" }, "outcome": { "type": "string" } } } } } }, "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/admin/reviews": { "get": { "operationId": "searchAdminReviews", "parameters": [{ "$ref": "#/components/parameters/Search" }, { "name": "visible", "in": "query", "schema": { "type": "boolean" } }, { "name": "rating", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 5 } }, { "name": "providerId", "in": "query", "schema": { "type": "string" } }], "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/admin/reviews/{id}/visibility": { "parameters": [{ "$ref": "#/components/parameters/Id" }], "patch": { "operationId": "setReviewVisibility", "requestBody": { "content": { "application/json": { "schema": { "type": "object", "required": ["visible", "reason"], "properties": { "visible": { "type": "boolean" }, "reason": { "type": "string" } } } } } }, "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/admin/users": { "get": { "operationId": "searchAdminUsers", "parameters": [{ "$ref": "#/components/parameters/Search" }], "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/admin/users/{id}": { "parameters": [{ "$ref": "#/components/parameters/Id" }], "patch": { "operationId": "updateAdminUser", "requestBody": { "content": { "application/json": { "schema": { "type": "object", "required": ["reason"], "properties": { "accountStatus": { "type": "string", "enum": ["ACTIVE", "WARNED", "SUSPENDED"] }, "role": { "type": "string", "enum": ["CUSTOMER", "PROVIDER", "ADMIN"] }, "reason": { "type": "string" } } } } } }, "responses": { "200": { "$ref": "#/components/responses/Ok" } } } },
+    "/api/admin/audit": { "get": { "operationId": "searchAdminAudit", "parameters": [{ "name": "action", "in": "query", "schema": { "type": "string" } }, { "name": "actorId", "in": "query", "schema": { "type": "string" } }, { "name": "targetType", "in": "query", "schema": { "type": "string" } }, { "$ref": "#/components/parameters/Search" }, { "name": "from", "in": "query", "schema": { "type": "string", "format": "date-time" } }, { "name": "to", "in": "query", "schema": { "type": "string", "format": "date-time" } }], "responses": { "200": { "$ref": "#/components/responses/Ok" } } }
+  }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
+    },
+    "parameters": {
+      "Id": { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+      "Search": { "name": "search", "in": "query", "schema": { "type": "string", "maxLength": 120 } }
+    },
+    "requestBodies": {
+      "Upload": { "required": true, "content": { "multipart/form-data": { "schema": { "type": "object", "required": ["file"], "properties": { "file": { "type": "string", "format": "binary" } } } } } }
+    },
+    "responses": {
+      "Ok": { "description": "Successful response", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiEnvelope" } } } },
+      "BadRequest": { "description": "Invalid request", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiEnvelope" } } } },
+      "Unauthorized": { "description": "Authentication required or account unavailable", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiEnvelope" } } } },
+      "Forbidden": { "description": "Insufficient role or file access", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiEnvelope" } } } },
+      "NotFound": { "description": "Resource not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiEnvelope" } } } },
+      "Conflict": { "description": "State conflict", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiEnvelope" } } } }
+    },
+    "schemas": {
+      "ApiEnvelope": { "type": "object", "required": ["success", "message", "data"], "properties": { "success": { "type": "boolean" }, "message": { "type": "string" }, "data": {} } },
+      "RegisterRequest": { "type": "object", "required": ["email", "password", "termsAccepted"], "properties": { "email": { "type": "string", "format": "email" }, "password": { "type": "string", "minLength": 12, "writeOnly": true }, "role": { "type": "string", "enum": ["CUSTOMER", "PROVIDER"] }, "displayName": { "type": "string" }, "phoneNumber": { "type": "string" }, "termsAccepted": { "type": "boolean", "enum": [true] }, "termsVersion": { "type": "string", "default": "v1.0" } } },
+      "LoginRequest": { "type": "object", "required": ["email", "password"], "properties": { "email": { "type": "string", "format": "email" }, "password": { "type": "string", "writeOnly": true } } },
+      "SavedLocation": { "type": "object", "required": ["label", "area", "address"], "properties": { "label": { "type": "string", "maxLength": 40 }, "area": { "type": "string", "maxLength": 100 }, "address": { "type": "string", "maxLength": 300 } } },
+      "ServiceCategory": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "slug": { "type": "string" }, "description": { "type": "string" }, "active": { "type": "boolean" } } },
+      "ProviderProfile": { "type": "object", "required": ["businessName", "description", "categoryIds", "serviceAreas"], "properties": { "businessName": { "type": "string" }, "description": { "type": "string" }, "categoryIds": { "type": "array", "items": { "type": "string" } }, "serviceAreas": { "type": "array", "items": { "type": "string" } }, "portfolioUrls": { "type": "array", "items": { "type": "string" } }, "verificationEvidenceUrls": { "type": "array", "items": { "type": "string" } }, "yearsExperience": { "type": "integer", "minimum": 0 }, "indicativePriceFromLkr": { "type": "number" }, "indicativePriceToLkr": { "type": "number" }, "availabilityNote": { "type": "string" } } },
+      "RequestInput": { "type": "object", "required": ["categoryId", "description", "area", "address", "preferredDateTime"], "properties": { "categoryId": { "type": "string" }, "description": { "type": "string" }, "area": { "type": "string" }, "address": { "type": "string" }, "contactPreference": { "type": "string", "enum": ["PHONE", "EMAIL"] }, "preferredDateTime": { "type": "string", "format": "date-time" }, "photoUrls": { "type": "array", "items": { "type": "string" } } } },
+      "RequestDraft": { "type": "object", "properties": { "categoryId": { "type": "string" }, "description": { "type": "string" }, "area": { "type": "string" }, "address": { "type": "string" }, "contactPreference": { "type": "string", "enum": ["PHONE", "EMAIL"] }, "preferredDateTime": { "type": "string", "format": "date-time" }, "photoUrls": { "type": "array", "items": { "type": "string" } } } },
+      "QuotationInput": { "type": "object", "required": ["priceLkr", "workDetails", "proposedDateTime"], "properties": { "priceLkr": { "type": "number", "minimum": 0 }, "workDetails": { "type": "string" }, "proposedDateTime": { "type": "string", "format": "date-time" }, "expiresAt": { "type": "string", "format": "date-time" } } },
+      "ComplaintInput": { "type": "object", "required": ["targetType", "targetId", "reason"], "properties": { "targetType": { "type": "string", "enum": ["BOOKING", "REVIEW", "PROVIDER", "ACCOUNT"] }, "targetId": { "type": "string" }, "reason": { "type": "string", "maxLength": 2000 }, "evidenceUrls": { "type": "array", "items": { "type": "string" } } } },
+      "LocationInput": { "type": "object", "required": ["district", "city"], "properties": { "district": { "type": "string" }, "city": { "type": "string" }, "coordinates": { "type": "object", "required": ["latitude", "longitude"], "properties": { "latitude": { "type": "number", "minimum": 5.8, "maximum": 9.9 }, "longitude": { "type": "number", "minimum": 79.5, "maximum": 82.0 } } } } }
+    }
+  }
+}

@@ -29,10 +29,18 @@ function createFakeRepositories() {
     repositories: {
       userRepository: {
         async findActiveById(id) {
-          return users.find((u) => String(u._id) === String(id) && u.active !== false) || null;
+          return users.find((u) => (
+            String(u._id) === String(id) &&
+            u.active !== false &&
+            !['SUSPENDED', 'DEACTIVATED'].includes(u.accountStatus)
+          )) || null;
         },
         async findActiveByEmail(email) {
-          return users.find((u) => u.email === email && u.active !== false) || null;
+          return users.find((u) => (
+            u.email === email &&
+            u.active !== false &&
+            !['SUSPENDED', 'DEACTIVATED'].includes(u.accountStatus)
+          )) || null;
         },
         async findByEmail(email) {
           return users.find((u) => u.email === email) || null;
@@ -49,8 +57,30 @@ function createFakeRepositories() {
           const user = users.find((u) => String(u._id) === String(id));
           if (user) Object.assign(user, patch);
         },
+        async findByIdForAdmin(id) {
+          return users.find((u) => String(u._id) === String(id)) || null;
+        },
+        async findForAdmin(search) {
+          return users.filter((u) => !search || u.email.includes(String(search)));
+        },
+        async updateByAdmin(id, patch) {
+          const user = users.find((u) => String(u._id) === String(id));
+          if (!user) return null;
+          Object.assign(user, patch);
+          return user;
+        },
+        async moderateByAdmin(id, patch, event) {
+          const user = users.find((u) => String(u._id) === String(id));
+          if (!user || user.deletedAt || user.accountStatus === 'DEACTIVATED') return null;
+          Object.assign(user, patch);
+          user.moderationHistory = [...(user.moderationHistory || []), event];
+          return user;
+        },
         async countAll() {
           return users.length;
+        },
+        async countByRole(role) {
+          return users.filter((user) => user.role === role).length;
         },
       },
       passwordResetRepository: {
@@ -99,6 +129,7 @@ function createFakeRepositories() {
       },
       providerRepository: {
         async searchApproved() { return providers.filter((p) => p.verificationStatus === 'APPROVED'); },
+        async searchForAdmin() { return providers; },
         async findApprovedById(id) {
           return providers.find((p) => String(p._id) === String(id) && p.verificationStatus === 'APPROVED') || null;
         },
@@ -127,12 +158,18 @@ function createFakeRepositories() {
           if (prov) prov.verificationStatus = 'DEACTIVATED';
         },
         async countAll() { return providers.length; },
+        async countPendingVerifications() {
+          return providers.filter((provider) => provider.verificationStatus === 'PENDING').length;
+        },
       },
       requestRepository: {
         async findByBookingId() { return null; },
         async findByPhotoUrl() { return null; },
+        async searchForAdmin() { return []; },
+        async searchBookingsForAdmin() { return []; },
         async countAll() { return 0; },
         async countBooked() { return 0; },
+        async countCompletedBookings() { return 0; },
       },
       notificationRepository: {
         async listForUser() { return []; },
@@ -155,14 +192,18 @@ function createFakeRepositories() {
         },
       },
       quotationRepository: {},
-      reviewRepository: {},
+      reviewRepository: {
+        async searchForAdmin() { return []; },
+      },
       complaintRepository: {
+        async searchForAdmin() { return []; },
         async countAll() { return 0; },
       },
       auditRepository: {
         async record(actorId, action, targetType, targetId, reason = null) {
           audits.push({ actorId: String(actorId), action, targetType, targetId: String(targetId), reason });
         },
+        async searchForAdmin() { return []; },
       },
       adminProfileRepository: {
         async findByUserId(userId) {
@@ -309,6 +350,7 @@ test('API enforces correlation IDs, health check, role access control, and rate 
     assert.ok(storedCustomer.termsAcceptedAt instanceof Date);
     assert.equal(storedCustomer.termsVersion, 'v1.0');
     assert.notEqual(storedCustomer.passwordHash, 'CustomerPassword123');
+    assert.equal(storedCustomer.accountStatus, 'ACTIVE');
 
     const custAdminRes = await fetch(`${baseUrl}/api/admin/dashboard`, {
       headers: { Authorization: `Bearer ${customerToken}` },
@@ -442,6 +484,9 @@ test('API enforces correlation IDs, health check, role access control, and rate 
     assert.equal(adminDashRes.status, 200);
     const dashJson = await adminDashRes.json();
     assert.equal(dashJson.data.userCount, 3);
+    assert.equal(dashJson.data.customerCount, 1);
+    assert.equal(dashJson.data.pendingVerifications, 0);
+    assert.equal(dashJson.data.completedJobs, 0);
 
     assert.ok(logs.some((entry) => entry.requestId === 'req-test-12345'));
     assert.ok(logs.some((entry) => entry.requestId === generatedRequestId && entry.path === '/api/health'));
@@ -618,6 +663,7 @@ test('Step 2 supports savedLocations, favourites, password reset, and account de
     assert.equal(anonymized.phoneNumber, null);
     assert.deepEqual(anonymized.savedLocations, []);
     assert.equal(anonymized.active, false);
+    assert.equal(anonymized.accountStatus, 'DEACTIVATED');
 
     const deletedLogin = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
@@ -652,6 +698,7 @@ test('uploads validate content and size and restrict private media access', asyn
           termsAccepted: true,
         }),
       });
+
       assert.equal(response.status, 201);
       return (await response.json()).data.accessToken;
     };
@@ -821,5 +868,160 @@ test('uploads validate content and size and restrict private media access', asyn
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await rm(uploadDirectory, { recursive: true, force: true });
+  }
+});
+
+test('location lookup and coordinate validation are available without authentication', async () => {
+  const { server, baseUrl } = await startTestServer({ maxAttempts: 10, windowMs: 60_000 });
+
+  try {
+    const districtsResponse = await fetch(`${baseUrl}/api/locations/districts`);
+    assert.equal(districtsResponse.status, 200);
+    const districts = (await districtsResponse.json()).data;
+    assert.equal(districts.source, 'MANUAL');
+    assert.equal(districts.districts.length, 25);
+
+    const validLocation = await fetch(`${baseUrl}/api/locations/validate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        district: 'gampaha',
+        city: 'Katunayake',
+        coordinates: { latitude: 7.18, longitude: 79.88 },
+      }),
+    });
+    assert.equal(validLocation.status, 200);
+    assert.deepEqual((await validLocation.json()).data, {
+      district: 'Gampaha',
+      city: 'Katunayake',
+      coordinates: { latitude: 7.18, longitude: 79.88 },
+      source: 'MANUAL',
+    });
+
+    const invalidLocation = await fetch(`${baseUrl}/api/locations/validate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        district: 'Gampaha',
+        city: 'Katunayake',
+        coordinates: { latitude: 20, longitude: 79.88 },
+      }),
+    });
+    assert.equal(invalidLocation.status, 400);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('Admin can warn, suspend, and reactivate accounts with a recorded history', async () => {
+  const { server, baseUrl, fake } = await startTestServer({ maxAttempts: 20, windowMs: 60_000 });
+
+  try {
+    const registration = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'moderation-customer@homefix.lk',
+        password: 'ModerationPassword123',
+        role: 'CUSTOMER',
+        termsAccepted: true,
+      }),
+    });
+    const registeredUser = (await registration.json()).data;
+    const userId = registeredUser.user.id;
+
+    const adminLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@homefix.lk', password: 'AdminPassword123' }),
+    });
+    const adminToken = (await adminLogin.json()).data.accessToken;
+    const adminId = fake.users.find((user) => user.role === 'ADMIN')._id;
+    const updateAccount = (accountStatus, reason) => fetch(`${baseUrl}/api/admin/users/${userId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ accountStatus, reason }),
+    });
+
+    const warn = await updateAccount('WARNED', 'Please follow the marketplace rules');
+    assert.equal(warn.status, 200);
+    const warnedUser = (await warn.json()).data;
+    assert.equal(warnedUser.accountStatus, 'WARNED');
+    assert.equal(warnedUser.active, true);
+    assert.deepEqual(warnedUser.moderationHistory[0], {
+      status: 'WARNED',
+      reason: 'Please follow the marketplace rules',
+      adminId: String(adminId),
+      createdAt: warnedUser.moderationHistory[0].createdAt,
+    });
+
+    const userToken = registeredUser.accessToken;
+    const warnedMe = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${userToken}` },
+    });
+    assert.equal(warnedMe.status, 200);
+
+    const suspended = await updateAccount('SUSPENDED', 'Repeated policy violations');
+    assert.equal(suspended.status, 200);
+    assert.equal((await suspended.json()).data.moderationHistory.length, 2);
+    const blockedMe = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${userToken}` },
+    });
+    assert.equal(blockedMe.status, 401);
+
+    const reactivated = await updateAccount('ACTIVE', 'Appeal reviewed');
+    assert.equal(reactivated.status, 200);
+    assert.equal((await reactivated.json()).data.moderationHistory.length, 3);
+    const activeMe = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${userToken}` },
+    });
+    assert.equal(activeMe.status, 200);
+    assert.equal((await activeMe.json()).data.accountStatus, 'ACTIVE');
+
+    const adminUsers = await fetch(`${baseUrl}/api/admin/users?search=moderation-customer`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(adminUsers.status, 200);
+    assert.equal((await adminUsers.json()).data[0].moderationHistory.length, 3);
+
+    const directDeactivation = await updateAccount('DEACTIVATED', 'Not allowed here');
+    assert.equal(directDeactivation.status, 400);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('Admin search routes cover providers, requests, bookings, complaints, reviews, and audit events', async () => {
+  const { server, baseUrl } = await startTestServer({ maxAttempts: 10, windowMs: 60_000 });
+
+  try {
+    const adminLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@homefix.lk', password: 'AdminPassword123' }),
+    });
+    const adminToken = (await adminLogin.json()).data.accessToken;
+    const headers = { Authorization: `Bearer ${adminToken}` };
+
+    for (const endpoint of [
+      '/api/admin/providers?status=APPROVED&area=Colombo',
+      '/api/admin/requests?status=OPEN&search=repair',
+      '/api/admin/bookings?status=COMPLETED&search=booking',
+      '/api/admin/complaints?status=OPEN&targetType=BOOKING',
+      '/api/admin/reviews?visible=false&rating=1',
+      '/api/admin/audit?action=USER_UPDATED&targetType=USER',
+    ]) {
+      const response = await fetch(`${baseUrl}${endpoint}`, { headers });
+      assert.equal(response.status, 200, endpoint);
+      assert.ok(Array.isArray((await response.json()).data), endpoint);
+    }
+
+    const invalidFilter = await fetch(`${baseUrl}/api/admin/requests?status=UNKNOWN`, { headers });
+    assert.equal(invalidFilter.status, 400);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
   }
 });

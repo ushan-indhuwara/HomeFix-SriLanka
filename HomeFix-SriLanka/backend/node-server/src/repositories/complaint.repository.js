@@ -9,8 +9,8 @@ export function createComplaintRepository(complaints) {
     listByReporter(reporterId) {
       return complaints.find({ reporterId: String(reporterId) }).sort({ createdAt: -1 }).toArray();
     },
-    listAll() {
-      return complaints.find().sort({ createdAt: -1 }).toArray();
+    searchForAdmin(filter) {
+      return complaints.find(filter).sort({ createdAt: -1 }).limit(100).toArray();
     },
     findById(id) {
       const _id = idOf(id);

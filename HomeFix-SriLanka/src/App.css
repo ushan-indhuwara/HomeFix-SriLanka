@@ -345,6 +345,104 @@
   padding-top: 36px;
 }
 
+.payments-section {
+  padding-top: 24px;
+}
+
+.marketplace-section {
+  padding-top: 24px;
+}
+
+.request-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  border: 1px solid #dfe7f2;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.request-description {
+  grid-column: span 2;
+}
+
+.request-form textarea,
+.auth-form textarea,
+.review-form input,
+.review-form select {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.95rem;
+}
+
+.request-form textarea,
+.auth-form textarea {
+  min-height: 92px;
+  resize: vertical;
+}
+
+.marketplace-list {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.marketplace-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid #dfe7f2;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.marketplace-card p {
+  margin: 4px 0 0;
+  color: #64748b;
+  font-size: 0.88rem;
+}
+
+.quotation-row,
+.booking-actions,
+.review-form {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid #edf2f7;
+}
+
+.subsection-title {
+  margin: 18px 0 10px;
+  color: #1e293b;
+}
+
+.payments-list {
+  display: grid;
+  gap: 10px;
+}
+
+.payment-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid #dfe7f2;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.payment-card p {
+  margin: 4px 0 0;
+  color: #64748b;
+  font-size: 0.88rem;
+}
+
 .pros-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -597,6 +695,10 @@
   .search-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .request-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 720px) {
@@ -622,6 +724,7 @@
   }
 
   .search-form,
+  .request-form,
   .stats-bar,
   .steps-grid,
   .services-grid,
@@ -629,6 +732,10 @@
   .verify-section,
   .footer-links {
     grid-template-columns: 1fr;
+  }
+
+  .request-description {
+    grid-column: span 1;
   }
 
   .cta-banner,
