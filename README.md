@@ -4,6 +4,7 @@ A Vite + React frontend with a MongoDB-backed Express API for a home-services ma
 
 ## Frontend
 
+- Use Node.js 22.12+ or 20.19+ for the Vite frontend.
 - Install frontend dependencies and run the app:
   npm install
   npm run dev
