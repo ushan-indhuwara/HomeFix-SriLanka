@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import './WorkspaceScreens.css'
+import { api } from './api.js'
 import {
   LiveBookingsPage,
   LiveConfirmSelection,
@@ -18,10 +19,10 @@ const navGroups = {
     ['Dashboard', '/customer/dashboard'], ['My Requests', '/customer/requests'], ['Quotations', '/customer/quotes'], ['Bookings & Tracking', '/customer/bookings'], ['Messages', '/customer/messages'], ['Service History', '/customer/history'], ['Favourites', '/customer/favourites'], ['Notifications', '/customer/notifications'], ['Profile & Settings', '/customer/settings'],
   ],
   provider: [
-    ['Dashboard', '/provider/dashboard'], ['Job Requests', '/provider/jobs'], ['My Quotations', '/provider/quotations'], ['Bookings', '/provider/bookings'], ['Messages', '/provider/messages'], ['Reviews', '/provider/reviews'], ['Availability', '/provider/availability'], ['Verification', '/provider/verification'], ['Business Profile', '/provider/profile'],
+    ['Dashboard', '/provider/dashboard'], ['Job Requests', '/provider/jobs'], ['My Quotations', '/provider/quotations'], ['Bookings', '/provider/bookings'], ['Messages', '/provider/messages'], ['Notifications', '/provider/notifications'], ['Availability', '/provider/availability'], ['Portfolio', '/provider/profile'], ['Reviews', '/provider/reviews'], ['Verification', '/provider/verification'], ['Profile', '/provider/account'],
   ],
   admin: [
-    ['Dashboard', '/admin/dashboard'], ['Provider Verification', '/admin/providers'], ['Users', '/admin/users'], ['Complaints', '/admin/complaints'], ['Requests & Bookings', '/admin/bookings'], ['Reviews', '/admin/reviews'], ['Service Categories', '/admin/services'], ['Audit Log', '/admin/audit'],
+    ['Dashboard', '/admin/dashboard'], ['Provider Verification', '/admin/providers'], ['Users', '/admin/users'], ['Complaints', '/admin/complaints'], ['Requests & Bookings', '/admin/bookings'], ['Reviews', '/admin/reviews'], ['Notifications', '/admin/notifications'], ['Service Categories', '/admin/services'], ['Audit Log', '/admin/audit'],
   ],
 }
 
@@ -48,6 +49,7 @@ const emptyRequestDraft = {
 const workspaceNavIcon = (label) => ({ Dashboard:'▦','My Requests':'☷',Quotations:'▧',Bookings:'▣',Messages:'○','Service History':'◷',Favourites:'♡',Notifications:'♧','Profile & Settings':'♙','New Service Request':'＋','Job Requests':'☷','My Quotations':'▧',Availability:'◷','Business Profile':'♙',Portfolio:'▧',Verification:'✓',Reviews:'★',Users:'♙',Complaints:'⚑','Requests & Bookings':'▤','Service Categories':'▦','Audit Log':'▤','Provider Verification':'✓' })[label] || label.slice(0,1)
 
 function Stat({ value, label, tone = '' }) { return <div className="ws-stat"><span className={`ws-stat-icon ${tone}`}>↗</span><strong>{value}</strong><small>{label}</small></div> }
+function CustomerMetric({ icon, value, label, detail, onClick }) { return <button className="ws-customer-metric" type="button" onClick={onClick}><span className="ws-customer-metric-icon" aria-hidden="true">{icon}</span><span className="ws-customer-metric-copy"><b>{value}</b><strong>{label}</strong><small>{detail}</small></span><span className="ws-customer-metric-arrow" aria-hidden="true">↗</span></button> }
 function Button({ children, onClick, secondary = false, type = 'button' }) { return <button type={type} className={`ws-button ${secondary ? 'secondary' : ''}`} onClick={onClick}>{children}</button> }
 function PageTitle({ eyebrow, title, text, action }) { return <div className="ws-page-title"><div><span className="ws-eyebrow">{eyebrow}</span><h1>{title}</h1>{text && <p>{text}</p>}</div>{action}</div> }
 
@@ -56,22 +58,37 @@ export default function WorkspaceScreens({ route, search = '', user, onNavigate,
   const [selectedQuote, setSelectedQuote] = useState(0)
   const [requestDraft, setRequestDraft] = useState(emptyRequestDraft)
   const [notice, setNotice] = useState('')
+  const [unreadNotifications, setUnreadNotifications] = useState(0)
   const role = route.startsWith('/admin') ? 'admin' : route.startsWith('/provider') ? 'provider' : 'customer'
   const links = navGroups[role]
-  const active = links.find(([, path]) => route === path || route.startsWith(`${path}/`) || (path === '/customer/bookings' && route === '/customer/booking') || (path === '/customer/favourites' && route === '/customer/favorites')) || links[0]
+  useEffect(() => {
+    let active = true
+    api('/notifications').then((result) => {
+      if (active) setUnreadNotifications((result?.notifications || []).filter((item) => !item.readAt).length)
+    }).catch(() => {})
+    return () => { active = false }
+  }, [role])
+  const nestedNavigation = {
+    customer: { '/customer/request-submitted': '/customer/requests', '/customer/compare': '/customer/quotes', '/customer/confirm': '/customer/quotes', '/customer/booking': '/customer/bookings', '/customer/report': null, '/customer/review': null },
+    provider: { '/provider/request-details': '/provider/jobs', '/provider/job-status': '/provider/bookings' },
+    admin: { '/admin/complaints/detail': '/admin/complaints' },
+  }
+  const activePath = links.find(([, path]) => route === path || route.startsWith(`${path}/`) || (role === 'customer' && route.startsWith('/customer/request/') && path === '/customer/requests') || (path === '/customer/favourites' && route === '/customer/favorites'))?.[1]
+    || nestedNavigation[role]?.[route]
+    || (route === `/${role}/dashboard` ? `/${role}/dashboard` : null)
   const nav = (path) => onNavigate(path)
   const toast = (message) => { setNotice(message); window.setTimeout(() => setNotice(''), 2800) }
   const goStep = (index) => { setWizardStep(index); nav(`/customer/request/${requestSteps[index].key}`) }
 
   const page = () => {
-    if (['/customer/dashboard','/customer/history','/customer/favourites','/customer/messages','/customer/notifications','/customer/settings','/customer/report','/customer/review','/provider/dashboard','/provider/messages','/provider/reviews','/provider/availability','/provider/verification','/provider/profile','/provider/job-status','/admin/dashboard','/admin/providers','/admin/users','/admin/complaints','/admin/complaints/detail','/admin/bookings','/admin/reviews','/admin/services','/admin/audit'].includes(route)) return <LiveWorkspaceExtras route={route} onNavigate={nav} />
+    if (['/customer/history','/customer/favourites','/customer/favorites','/customer/messages','/customer/notifications','/customer/settings','/customer/report','/customer/review','/provider/dashboard','/provider/messages','/provider/notifications','/provider/reviews','/provider/availability','/provider/verification','/provider/profile','/provider/account','/provider/job-status','/admin/dashboard','/admin/providers','/admin/users','/admin/notifications','/admin/complaints','/admin/complaints/detail','/admin/bookings','/admin/reviews','/admin/services','/admin/audit'].includes(route)) return <LiveWorkspaceExtras route={route} onNavigate={nav} search={search} user={user} />
     if (route.startsWith('/customer/request/') && route !== '/customer/request-submitted') return <LiveRequestWizard route={route} user={user} onNavigate={nav} />
     if (route === '/customer/request-submitted') return <LiveRequestSubmitted search={search} onNavigate={nav} />
     if (route === '/customer/requests') return <LiveRequestsPage onNavigate={nav} />
     if (route === '/customer/quotes' || route === '/customer/compare') return <LiveQuotesPage search={search} onNavigate={nav} />
     if (route === '/customer/confirm') return <LiveConfirmSelection search={search} onNavigate={nav} />
-    if (route === '/customer/bookings' || route === '/customer/booking') return <LiveBookingsPage role="customer" onNavigate={nav} />
-    if (route === '/provider/jobs') return <LiveProviderJobsPage onNavigate={nav} />
+    if (route === '/customer/bookings' || route === '/customer/booking') return <LiveBookingsPage role="customer" onNavigate={nav} search={search} />
+    if (route === '/provider/jobs') return <LiveProviderJobsPage onNavigate={nav} search={search} />
     if (route === '/provider/request-details') return <LiveProviderRequestDetail search={search} onNavigate={nav} />
     if (route === '/provider/quotations') return <LiveProviderQuotationsPage />
     if (route === '/provider/bookings') return <LiveBookingsPage role="provider" onNavigate={nav} />
@@ -110,30 +127,114 @@ export default function WorkspaceScreens({ route, search = '', user, onNavigate,
     if (route === '/admin/audit') return <AdminAuditPage toast={toast} />
     if (role === 'admin') return <AdminPage route={route} toast={toast} />
     if (role === 'provider') return <ProviderDashboard toast={toast} nav={nav} />
-    return <CustomerDashboard nav={nav} />
+    return <CustomerDashboard nav={nav} user={user} />
   }
 
   const displayName = user?.displayName || user?.email || 'HomeFix user'
   const initials = displayName.split(/[\s@]+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('') || 'HF'
   const roleLabel = role === 'admin' ? 'Administrator' : role === 'provider' ? 'Service provider' : 'Customer'
+  const runGlobalSearch = (event) => {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    const query = event.currentTarget.value.trim()
+    if (role === 'provider') nav(`/provider/jobs${query ? `?q=${encodeURIComponent(query)}` : ''}`)
+    else if (role === 'admin') nav(`/admin/users${query ? `?search=${encodeURIComponent(query)}` : ''}`)
+    else nav(`/search${query ? `?q=${encodeURIComponent(query)}` : ''}`)
+  }
 
-  return <div className="ws-shell">
-    <aside className="ws-sidebar"><a className="ws-brand" href="/" onClick={(e) => { e.preventDefault(); nav('/') }}><span>⌂</span><b>HomeFix</b></a><div className="ws-workspace-label">{role === 'admin' ? 'ADMIN CONSOLE' : role === 'provider' ? 'PROVIDER WORKSPACE' : 'CUSTOMER PORTAL'}</div><nav>{links.map(([label, path]) => <a key={path} href={path} className={active[1] === path ? 'active' : ''} onClick={(e) => { e.preventDefault(); nav(path) }}><span>{workspaceNavIcon(label)}</span>{label}</a>)}</nav><div className="ws-sidebar-spacer"/><div className="ws-side-user"><span>{initials}</span><div><b>{displayName}</b><small>{roleLabel}</small></div></div><button className="ws-sidebar-logout" onClick={onLogout}>↪ &nbsp; Log out</button></aside>
-    <main className="ws-main"><header className="ws-topbar"><label className="ws-global-search"><span>⌕</span><input placeholder={role === 'customer' ? 'Search providers, requests…' : 'Search HomeFix…'} aria-label="Search HomeFix"/></label><div className="ws-top-actions"><div className="ws-language-toggle"><button className="selected">EN</button><button type="button" disabled aria-label="Sinhala coming soon">SI</button></div><button type="button" aria-label="Notifications" onClick={() => nav(role === 'customer' ? '/customer/notifications' : role === 'provider' ? '/provider/messages' : '/admin/audit')}>♧ <i /></button><span className="ws-top-avatar">{initials}</span><div className="ws-top-user"><b>{displayName}</b><small>{roleLabel}</small></div></div></header><div className="ws-content">{page()}</div></main>
+  return <div className={`ws-shell ws-${role}-shell`}>
+    <aside className="ws-sidebar"><a className="ws-brand" href="/" onClick={(e) => { e.preventDefault(); nav('/') }}><span><img src="/figma-77e75.svg" alt="" /></span><b>HomeFix</b></a><div className="ws-workspace-label">{role === 'admin' ? 'ADMIN CONSOLE' : role === 'provider' ? 'PROVIDER WORKSPACE' : 'CUSTOMER PORTAL'}</div><nav>{links.map(([label, path]) => <a key={path} href={path} className={activePath === path ? 'active' : ''} aria-current={activePath === path ? 'page' : undefined} onClick={(e) => { e.preventDefault(); nav(path) }}><span>{workspaceNavIcon(label)}</span>{label}</a>)}</nav><div className="ws-sidebar-spacer"/><div className="ws-side-user"><span>{initials}</span><div><b>{displayName}</b><small>{roleLabel}</small></div></div><button className="ws-sidebar-logout" onClick={onLogout}><img src="/figma-064dd.svg" alt=""/>Log out</button></aside>
+    <main className="ws-main"><header className="ws-topbar">{role !== 'admin' ? <div className="ws-workspace-top-context"><span>{role === 'provider' ? 'PROVIDER WORKSPACE' : 'CUSTOMER PORTAL'}</span><b>{role === 'provider' ? 'Manage your services and opportunities' : 'Your home services at a glance'}</b></div> : <label className="ws-global-search"><span aria-hidden="true">⌕</span><input placeholder="Search users…" aria-label="Search users" onKeyDown={runGlobalSearch}/></label>}<div className="ws-top-actions"><div className="ws-language-toggle"><button className="selected">EN</button><button type="button" disabled aria-label="Sinhala coming soon">SI</button></div><button className="ws-notification-button" type="button" aria-label={unreadNotifications ? `Notifications, ${unreadNotifications} unread` : 'Notifications'} onClick={() => nav(`/${role}/notifications`)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{unreadNotifications>0&&<span>{unreadNotifications>9?'9+':unreadNotifications}</span>}</button><span className="ws-top-avatar">{initials}</span><div className="ws-top-user"><b>{displayName}</b><small>{roleLabel}</small></div></div></header><div className="ws-content">{page()}</div></main>
     {notice && <div className="ws-toast" role="status">✓ &nbsp;{notice}</div>}
   </div>
 }
 
-function CustomerDashboard({nav}) {return <>
-  <PageTitle eyebrow="CUSTOMER PORTAL" title="Good morning, Kavindu" text="Here is what is happening with your home services." action={<Button onClick={()=>nav('/customer/request/details')}>＋ New service request</Button>}/>
-  <section className="ws-customer-overview-strip"><article><span>Open requests</span><b>4</b><small>+1 this week</small></article><article><span>Quotations to review</span><b>3</b><small>2 expiring soon</small></article><article><span>Active bookings</span><b>2</b><small>Next visit at 2 PM</small></article></section>
-  <div className="ws-customer-stat-row"><Stat value="4" label="Open requests · +1 this week" tone="sky"/><Stat value="3" label="Quotations · 2 expiring soon" tone="peach"/><Stat value="2" label="Active bookings" tone="lavender"/><Stat value="12" label="Completed jobs" tone="mint"/></div>
-  <div className="ws-customer-dashboard-grid"><section className="ws-card ws-customer-quotes"><div className="ws-card-head"><div><h2>Quotations waiting for you</h2><p>Compare providers and choose the quote that suits you.</p></div><button className="ws-link" onClick={()=>nav('/customer/quotes')}>View all →</button></div><div className="ws-table-wrap"><table className="ws-table"><thead><tr><th>REQUEST</th><th>QUOTES</th><th>BEST PRICE</th><th>EXPIRES</th><th></th></tr></thead><tbody>{[['Electrical repair · Colombo 05','3 quotes','Rs. 12,500','Expiring'],['Plumbing leak · Nugegoda','2 quotes','Rs. 8,000','In 3 days'],['AC service · Colombo 07','1 quote','Rs. 6,500','In 5 days']].map(([name,count,price,expires])=><tr key={name}><td><b>{name}</b></td><td>{count}</td><td>{price}</td><td><span className={`ws-pill ${expires==='Expiring'?'gold':'blue'}`}>{expires}</span></td><td><button className="ws-link" onClick={()=>nav('/customer/quotes')}>Compare</button></td></tr>)}</tbody></table></div></section>
-    <section className="ws-card ws-customer-active-bookings"><div className="ws-card-head"><div><h2>Active bookings</h2><p>Keep track of your upcoming visits.</p></div><button className="ws-link" onClick={()=>nav('/customer/bookings')}>View all →</button></div>{[['KP','Kasun Plumbing','Pipe repair · Tomorrow 10:00 AM','Scheduled'],['CA','CoolAir Technicians','AC service · In progress','In progress']].map(([initials,name,meta,status])=><div className="ws-customer-booking-item" key={name}><span className="ws-avatar">{initials}</span><div><b>{name}</b><small>{meta}</small></div><span className={`ws-pill ${status==='Scheduled'?'blue':'gold'}`}>{status}</span></div>)}<Button secondary onClick={()=>nav('/customer/bookings')}>View booking details</Button></section>
-    <section className="ws-card ws-customer-activity"><div className="ws-card-head"><div><h2>Recent activity</h2><p>Your latest HomeFix updates.</p></div></div>{[['▧','New quotation from Kasun Plumbing','2 hours ago','/customer/quotes'],['✓','Booking confirmed with CoolAir Technicians','Yesterday','/customer/booking'],['☷','Request #1038 submitted','2 days ago','/customer/requests'],['★','Please review Sunil Electrical Works','3 days ago','/customer/review']].map(([icon,label,time,path])=><button className="ws-customer-activity-row" key={label} onClick={()=>nav(path)}><i>{icon}</i><span><b>{label}</b><small>{time}</small></span><strong>›</strong></button>)}</section>
-    <section className="ws-card ws-customer-quick-actions"><div className="ws-card-head"><div><h2>Quick actions</h2></div></div>{[['＋','Create a service request','/customer/request/details'],['♡','Saved providers','/customer/favourites'],['◷','Service history','/customer/history'],['⚑','Report a problem','/customer/report']].map(([icon,label,path])=><button key={label} onClick={()=>nav(path)}><span>{icon}</span>{label}<b>›</b></button>)}</section>
+function CustomerDashboard({nav,user}) {
+  const [providerQuery,setProviderQuery]=useState('')
+  const [requests,setRequests]=useState([])
+  const [bookings,setBookings]=useState([])
+  const [quotes,setQuotes]=useState([])
+  const [providers,setProviders]=useState([])
+  const [providerError,setProviderError]=useState('')
+  const [loading,setLoading]=useState(true)
+  const [providersLoading,setProvidersLoading]=useState(true)
+  const [error,setError]=useState('')
+
+  useEffect(()=>{
+    let active=true
+    Promise.all([api('/requests/mine'),api('/bookings/mine')])
+      .then(([requestRows,bookingRows])=>{
+        if(!active)return
+        setRequests(Array.isArray(requestRows)?requestRows:[])
+        setBookings(Array.isArray(bookingRows)?bookingRows:[])
+      })
+      .catch((loadError)=>{if(active)setError(loadError.message)})
+      .finally(()=>{if(active)setLoading(false)})
+    return()=>{active=false}
+  },[])
+
+  useEffect(()=>{
+    let active=true
+    api('/providers?sort=rating')
+      .then((rows)=>{if(active)setProviders(Array.isArray(rows)?rows.slice(0,4):[])})
+      .catch((loadError)=>{if(active)setProviderError(loadError.message||'Could not load service providers.')})
+      .finally(()=>{if(active)setProvidersLoading(false)})
+    return()=>{active=false}
+  },[])
+
+  useEffect(()=>{
+    let active=true
+    const eligible=requests.filter((request)=>['OPEN','QUOTED'].includes(request.status))
+    Promise.all(eligible.map((request)=>api(`/requests/${encodeURIComponent(request.id)}/quotations`)
+      .then((rows)=>(Array.isArray(rows)?rows:[]).map((quote)=>({...quote,requestId:request.id,request})))
+      .catch(()=>[])))
+      .then((groups)=>{if(active)setQuotes(groups.flat())})
+    return()=>{active=false}
+  },[requests])
+
+  const openRequests=requests.filter((request)=>['OPEN','QUOTED'].includes(request.status))
+  const activeBookings=bookings.filter((booking)=>!['COMPLETED','CANCELLED','DISPUTED'].includes(booking.status))
+  const waitingQuotes=quotes.filter((quote)=>quote.status==='ACTIVE')
+  const quoteGroups=openRequests.map((request)=>({request,quotes:waitingQuotes.filter((quote)=>quote.requestId===request.id)})).filter((group)=>group.quotes.length).slice(0,4)
+  const firstName=user?.displayName?.split(/\s+/)[0]||'there'
+  const hour=new Date().getHours()
+  const greeting=hour<12?'morning':hour<17?'afternoon':'evening'
+  const submitProviderSearch=(event)=>{event.preventDefault();nav(`/search${providerQuery.trim()?`?q=${encodeURIComponent(providerQuery.trim())}`:''}`)}
+  const money=(amount)=>`Rs. ${Number(amount||0).toLocaleString('en-LK')}`
+  const date=(value)=>value?new Date(value).toLocaleString('en-LK',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'To be scheduled'
+  const activity=[
+    ...waitingQuotes.map((quote)=>({icon:'▧',title:`New quotation · ${quote.request?.description?.split('\n')[0]||'Service request'}`,time:date(quote.createdAt),timestamp:new Date(quote.createdAt||0).getTime(),path:`/customer/quotes?requestId=${encodeURIComponent(quote.requestId)}`})),
+    ...bookings.slice(0,3).map((booking)=>({icon:'✓',title:`Booking ${String(booking.status||'updated').toLowerCase().replaceAll('_',' ')}`,time:date(booking.updatedAt||booking.createdAt),timestamp:new Date(booking.updatedAt||booking.createdAt||0).getTime(),path:'/customer/bookings'})),
+    ...requests.slice(0,3).map((request)=>({icon:'☷',title:`Request submitted · ${request.description?.split('\n')[0]||'Home service'}`,time:date(request.createdAt),timestamp:new Date(request.createdAt||0).getTime(),path:'/customer/requests'})),
+  ].sort((a,b)=>b.timestamp-a.timestamp).slice(0,4)
+
+  return <div className="ws-customer-dashboard">
+    <section className="ws-customer-hero"><div className="ws-customer-hero-copy"><span className="ws-customer-hero-eyebrow"><i/> YOUR HOMEFIX DASHBOARD</span><h1>Good {greeting}, {firstName}</h1><p>Trusted home services, organized around you. Find help, compare quotes, and keep every job on track.</p><div className="ws-customer-hero-actions"><Button onClick={()=>nav('/customer/request/details')}>＋ Create a service request</Button><button type="button" onClick={()=>nav('/customer/requests')}>Track my requests <span aria-hidden="true">→</span></button></div></div><div className="ws-customer-hero-art"><img className="ws-customer-hero-photo" src="/images/home-service-professional-cutout.png" alt="Home service professional wearing a blue uniform"/><div className="ws-customer-hero-glass-tag"><span>⌂</span><div><b>Home services</b><small>Made simpler</small></div></div></div></section>
+    {error&&<p className="ws-live-error" role="alert">{error}</p>}
+
+    <section className="ws-provider-search-panel ws-customer-search-panel" aria-labelledby="customer-search-title"><div className="ws-provider-search-intro"><span className="ws-provider-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4 4"/></svg></span><div><span className="ws-eyebrow">FIND THE RIGHT HELP</span><h2 id="customer-search-title">What do you need help with?</h2><p>Search HomeFix professionals by service, job, or business name.</p></div></div><form className="ws-provider-search-form" onSubmit={submitProviderSearch}><label className="ws-provider-search-input"><span className="ws-sr-only">Search for a home service or professional</span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4 4"/></svg><input type="search" placeholder="e.g. plumber, electrician, or cleaning" value={providerQuery} onChange={event=>setProviderQuery(event.target.value)}/>{providerQuery&&<button type="button" aria-label="Clear search" onClick={()=>setProviderQuery('')}>×</button>}</label><button className="ws-button" type="submit">Find professionals <span aria-hidden="true">→</span></button></form><div className="ws-provider-search-foot"><span><i aria-hidden="true"/>Browse approved professionals and compare their services.</span><span>Your exact address stays private until you choose a quote.</span></div></section>
+
+    <section className="ws-card ws-customer-provider-section">
+      <div className="ws-card-head"><div><span className="ws-eyebrow">LOCAL PROFESSIONALS</span><h2>Recommended providers</h2><p>Approved professionals you can contact for a quote.</p></div><Button secondary onClick={()=>nav('/search')}>Browse all providers</Button></div>
+      {providersLoading?<p className="ws-live-hint" role="status">Loading approved providers…</p>:providerError?<div className="ws-provider-empty" role="alert"><p>{providerError}</p><Button secondary onClick={()=>{setProvidersLoading(true);setProviderError('');api('/providers?sort=rating').then((rows)=>setProviders(Array.isArray(rows)?rows.slice(0,4):[])).catch((loadError)=>setProviderError(loadError.message||'Could not load service providers.')).finally(()=>setProvidersLoading(false))}}>Try again</Button></div>:providers.length?<div className="ws-customer-provider-grid">{providers.map((provider,index)=>{const name=provider.businessName||'Home service professional';const areas=Array.isArray(provider.serviceAreas)?provider.serviceAreas:[];const price=provider.indicativePriceFromLkr==null?'Quote on request':`From Rs. ${Number(provider.indicativePriceFromLkr).toLocaleString('en-LK')}`;return <article className="ws-customer-provider-card" key={provider.id||provider._id||index}><div className={`ws-customer-provider-avatar tone-${index%4}`}>{name.slice(0,2).toUpperCase()}</div><div className="ws-customer-provider-main"><div className="ws-customer-provider-title"><h3>{name}</h3><span>✓ Verified</span></div><p>{provider.description||'Approved HomeFix service provider'}</p><div className="ws-customer-provider-meta"><span aria-label={`${Number(provider.ratingAverage||0).toFixed(1)} out of 5 stars`}>★ {Number(provider.ratingAverage||0).toFixed(1)}</span><span>{Number(provider.reviewCount||0)} reviews</span></div><small>{areas.length?areas.slice(0,2).join(' · '):'Serving Sri Lanka'}</small><strong>{price}</strong><Button onClick={()=>nav(`/providers/${encodeURIComponent(provider.id||provider._id)}`)}>View profile & request quote</Button></div></article>})}</div>:<div className="ws-provider-empty"><p>No approved providers are listed yet. Check again later or browse all service categories.</p><Button secondary onClick={()=>nav('/search')}>Explore services</Button></div>}
+    </section>
+    <section className="ws-customer-overview" aria-labelledby="customer-overview-title"><div className="ws-customer-section-heading"><div><span className="ws-eyebrow">AT A GLANCE</span><h2 id="customer-overview-title">Your service overview</h2></div><span className="ws-customer-live-label"><i/> Updates automatically</span></div><div className="ws-customer-stat-row"><CustomerMetric icon="⌂" value={loading?'—':openRequests.length} label="Open requests" detail="Track jobs in progress" onClick={()=>nav('/customer/requests')}/><CustomerMetric icon="▤" value={loading?'—':waitingQuotes.length} label="Quotes to review" detail="Compare provider offers" onClick={()=>nav('/customer/quotes')}/><CustomerMetric icon="▣" value={loading?'—':activeBookings.length} label="Active bookings" detail="See upcoming visits" onClick={()=>nav('/customer/bookings')}/><CustomerMetric icon="✓" value={loading?'—':bookings.filter((booking)=>booking.status==='COMPLETED').length} label="Completed jobs" detail="View service history" onClick={()=>nav('/customer/history')}/></div></section>
+    <div className="ws-customer-dashboard-grid">
+      <section className="ws-card ws-customer-quotes">
+        <div className="ws-card-head"><div><h2>Quotations waiting for you</h2><p>Compare providers and choose the quote that suits you.</p></div><button className="ws-link" onClick={()=>nav('/customer/quotes')}>View all →</button></div>
+        {loading?<p className="ws-live-hint" role="status">Loading your quotations…</p>:quoteGroups.length?<div className="ws-table-wrap"><table className="ws-table"><thead><tr><th>REQUEST</th><th>QUOTES</th><th>BEST PRICE</th><th>PROPOSED VISIT</th><th></th></tr></thead><tbody>{quoteGroups.map(({request,quotes:items})=>{const best=[...items].sort((a,b)=>Number(a.priceLkr)-Number(b.priceLkr))[0];return <tr key={request.id}><td><b>{request.description?.split('\n')[0]||'Service request'} · {request.area}</b></td><td>{items.length} {items.length===1?'quote':'quotes'}</td><td>{money(best.priceLkr)}</td><td>{date(best.proposedDateTime)}</td><td><button className="ws-link" onClick={()=>nav(`/customer/quotes?requestId=${encodeURIComponent(request.id)}`)}>Compare</button></td></tr>})}</tbody></table></div>:<div className="ws-customer-empty"><span aria-hidden="true">▤</span><div><b>No quotations to compare yet</b><p>When providers respond to your requests, their quotes will appear here.</p></div><button className="ws-link" onClick={()=>nav('/customer/requests')}>View my requests →</button></div>}
+      </section>
+      <section className="ws-card ws-customer-active-bookings">
+        <div className="ws-card-head"><div><h2>Active bookings</h2><p>Keep track of your upcoming visits.</p></div><button className="ws-link" onClick={()=>nav('/customer/bookings')}>View all →</button></div>
+        {loading?<p className="ws-live-hint" role="status">Loading your bookings…</p>:activeBookings.length?activeBookings.slice(0,3).map((booking)=>{const provider=booking.provider?.businessName||booking.providerName||'HomeFix professional';return <div className="ws-customer-booking-item" key={booking.id}><span className="ws-avatar">{provider.slice(0,2).toUpperCase()}</span><div><b>{provider}</b><small>{booking.description?.split('\n')[0]||'Home service'} · {date(booking.preferredDateTime)}</small></div><span className="ws-pill blue">{String(booking.status).toLowerCase().replaceAll('_',' ')}</span></div>}):<div className="ws-customer-empty"><span aria-hidden="true">⌑</span><div><b>No active bookings yet</b><p>Choose a quote to confirm your next home service.</p></div></div>}
+        <Button secondary onClick={()=>nav(activeBookings.length?'/customer/bookings':'/search')}>{activeBookings.length?'View booking details':'Browse providers'}</Button>
+      </section>
+      <section className="ws-card ws-customer-activity"><div className="ws-card-head"><div><h2>Recent activity</h2><p>Your latest HomeFix updates.</p></div></div>{activity.length?activity.map((item)=><button className="ws-customer-activity-row" key={`${item.title}-${item.time}`} onClick={()=>nav(item.path)}><i>{item.icon}</i><span><b>{item.title}</b><small>{item.time}</small></span><strong>›</strong></button>):<div className="ws-live-empty">Your requests and updates will appear here.</div>}</section>
+      <section className="ws-card ws-customer-quick-actions"><div className="ws-card-head"><div><h2>Quick actions</h2></div></div>{[['＋','Create a service request','/customer/request/details'],['♡','Saved providers','/customer/favourites'],['◷','Service history','/customer/history'],['⚑','Report a problem','/customer/report']].map(([icon,label,path])=><button key={label} onClick={()=>nav(path)}><span>{icon}</span>{label}<b>›</b></button>)}</section>
+    </div>
   </div>
-</>}
+}
+
 function RequestRows({nav}) { return <div className="ws-rows">{sampleRequests.map(([name, date, detail, status, tone])=><div className="ws-request-row" key={name}><span className="ws-service-avatar">⌂</span><div className="ws-row-main"><b>{name}</b><small>{date} · {detail}</small></div><span className={`ws-pill ${tone}`}>{status}</span><button className="ws-more" onClick={()=>nav('/customer/booking')}>•••</button></div>)}</div> }
 function RequestsPage({nav}) {return <><PageTitle eyebrow="YOUR HOME, IN GOOD HANDS" title="My requests" text="Manage your service requests and keep every job on track." action={<Button onClick={()=>nav('/customer/request/details')}>＋ New request</Button>}/><div className="ws-filterbar"><div className="ws-tabs"><button className="selected">All requests <b>6</b></button><button>In progress <b>3</b></button><button>Completed <b>3</b></button></div><input placeholder="⌕  Search requests"/><select aria-label="Sort requests"><option>Newest first</option><option>Oldest first</option></select></div><section className="ws-card"><RequestRows nav={nav}/></section></>}
 function ServiceHistoryPage({nav,toast}) {return <><PageTitle eyebrow="PAST HOME SERVICES" title="Service history" text="A record of the work completed around your home." action={<Button secondary onClick={()=>toast('Your service history is ready to print')}>↓ Download history</Button>}/><div className="ws-stats"><Stat value="12" label="Services completed" tone="lavender"/><Stat value="Rs. 86,400" label="Total spent" tone="mint"/><Stat value="4.8 ★" label="Average provider rating" tone="peach"/><Stat value="5" label="Providers hired" tone="sky"/></div><div className="ws-filterbar"><div className="ws-tabs"><button className="selected">All services <b>12</b></button><button>2026 <b>8</b></button><button>2025 <b>4</b></button></div><div className="ws-history-filters"><select aria-label="Filter by service"><option>All service types</option><option>Electrical</option><option>Plumbing</option><option>Cleaning</option></select><input placeholder="⌕  Find a service"/></div></div><section className="ws-card"><div className="ws-card-head"><div><h2>Completed services</h2><p>Past appointments, providers and final amounts.</p></div></div><div className="ws-history-list">{[['Electrical wiring repair','Nimal Perera Electricals','13 Jun 2026','Colombo 05','Rs. 8,500','NP','Electrical'],['Kitchen sink leak','Kasun Plumbing Services','08 Jun 2026','Nugegoda','Rs. 4,800','KP','Plumbing'],['Two-bedroom home cleaning','Lanka Clean Pro','26 May 2026','Colombo 03','Rs. 12,000','LC','Cleaning'],['Air conditioner service','CoolAir Technicians','02 May 2026','Colombo 05','Rs. 6,500','CA','AC repair']].map(([job,provider,date,area,price,initials,kind],i)=><article className="ws-history-row" key={job}><span className={`ws-avatar tone-${i%3}`}>{initials}</span><div className="ws-history-job"><b>{job}</b><small>{kind} · {area}</small></div><div className="ws-history-provider"><b>{provider}</b><small>{date}</small></div><div className="ws-history-price"><b>{price}</b><small><span className="ws-history-stars">★★★★★</span> {i===0?'5.0':'4.8'}</small></div><span className="ws-pill green">Completed</span><div className="ws-history-actions"><button className="ws-link" onClick={()=>nav('/customer/booking')}>Details</button>{i===0&&<button className="ws-link" onClick={()=>nav('/customer/review')}>Review</button>}</div></article>)}</div><div className="ws-history-footer"><span>Showing 4 of 12 services</span><button className="ws-button secondary" onClick={()=>toast('All service history loaded')}>Load more</button></div></section></>}

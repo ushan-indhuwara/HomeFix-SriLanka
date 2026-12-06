@@ -18,7 +18,7 @@
 .results-title-row h1 { margin: 0; color: #122b49; font-size: clamp(26px, 3vw, 34px); letter-spacing: -.8px; line-height: 1.15; }
 .results-trust { display: inline-flex; align-items: center; gap: 7px; color: #267450; background: #e4f5ec; border: 1px solid #cdebd9; border-radius: 999px; padding: 8px 12px; font-size: 12px; font-weight: 650; white-space: nowrap; }
 .results-icon { width: 17px; height: 17px; flex: none; object-fit: contain; }
-.results-search-form { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(260px, 1.2fr) auto; gap: 10px; max-width: 860px; padding: 9px; background: #fff; border: 1px solid #e1e7ef; border-radius: 14px; box-shadow: 0 8px 20px #1734510d; }
+.results-search-form { display: grid; grid-template-columns: minmax(170px, .8fr) minmax(190px, 1fr) minmax(190px, 1.1fr) auto; gap: 10px; max-width: 1060px; padding: 9px; background: #fff; border: 1px solid #e1e7ef; border-radius: 14px; box-shadow: 0 8px 20px #1734510d; }
 .results-search-field { display: flex; align-items: center; min-width: 0; height: 44px; gap: 10px; padding: 0 12px; border: 1px solid #e0e6ed; border-radius: 9px; background: #fff; color: #7a8ba1; }
 .results-search-field > .results-icon { width: 17px; height: 17px; }
 .results-search-field input, .results-search-field select { width: 100%; min-width: 0; height: 100%; border: 0; outline: 0; appearance: none; color: #334155; background: transparent; font-size: 13px; }
@@ -120,6 +120,27 @@
 .map-caption > div > span { color: #8793a2; font-size: 9px; }
 .map-result-count { flex: none; padding: 5px 7px; border-radius: 6px; color: #476988; background: #edf4fb; font-size: 9px; font-weight: 650; }
 .results-footnote { margin: 15px 0 0; color: #8793a2; font-size: 10px; line-height: 1.5; }
+
+/* Match the compact search header and two-column results area in Figma. */
+.results-search-band { padding: 18px max(32px, calc((100% - 1280px) / 2)); }
+.results-search-form { max-width: none; grid-template-columns: minmax(170px, .8fr) minmax(190px, 1fr) minmax(190px, 1.1fr) auto; }
+.results-layout { grid-template-columns: 273px minmax(0, 1fr); gap: 22px; }
+.results-workspace { grid-template-columns: minmax(0, 1.75fr) minmax(270px, 1fr); }
+.results-area-filter { width: 100%; min-height: 38px; padding: 0 10px; border: 1px solid #dfe5ec; border-radius: 8px; background: #fff; color: #40516a; font-size: 12px; }
+.results-area-note { color: #8a96a6; font-size: 10px; line-height: 1.5; }
+.results-filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.results-filter-pills button { min-height: 30px; padding: 0 9px; border: 1px solid #dce3eb; border-radius: 7px; color: #69788d; background: #fff; font-size: 10px; cursor: pointer; }
+.results-filter-pills button.selected { border-color: #b8cce0; color: #174b7b; background: #eef5fb; font-weight: 700; }
+.results-verified-toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 15px 0; color: #35465b; font-size: 12px; font-weight: 650; }
+.results-verified-toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.results-verified-toggle i { position: relative; width: 34px; height: 19px; border-radius: 20px; background: #d8dee6; }
+.results-verified-toggle i::after { position: absolute; top: 3px; left: 3px; width: 13px; height: 13px; border-radius: 50%; background: #fff; content: ''; box-shadow: 0 1px 3px #1b2b3b30; }
+.results-verified-toggle input:checked + i { background: #287b58; }
+.results-verified-toggle input:checked + i::after { left: 18px; }
+.result-actions { grid-template-columns: 1fr; }
+@media(max-width:1100px) { .results-workspace { grid-template-columns: minmax(0, 1.45fr) minmax(240px, .9fr); } }
+@media(max-width:860px) { .results-search-band { padding-inline: 24px; } }
+@media(max-width:620px) { .results-search-band { padding: 15px 14px; } .results-layout { grid-template-columns:1fr; } .results-workspace { grid-template-columns:1fr; } }
 
 @media (max-width: 1100px) {
   .results-layout { grid-template-columns: 220px minmax(0, 1fr); gap: 17px; padding-inline: 24px; }

@@ -26,6 +26,18 @@ VITE_API_BASE_URL=https://your-api.example.com
 
 Then rebuild with `docker compose up --build`. Leave the value empty when no backend is configured.
 
+## Load demo marketplace data
+
+Use a separate MongoDB database for demo content. Set `MONGODB_DB_NAME=homefix_demo` in the project-root `.env` file, then load the sample customer, approved service professionals, service categories, and open service requests:
+
+```sh
+npm --prefix backend/node-server run seed:demo
+```
+
+The seed command only runs against the `homefix_demo` database. Restart the app if it is already running so the API uses that database. Search will show the sample professionals; the sample requests are visible after signing in to the matching demo customer or provider account.
+
+Demo sign-in accounts use `demo.customer@example.test`, `demo.electrician@example.test`, `demo.plumber@example.test`, `demo.ac@example.test`, and `demo.cleaner@example.test`. The default password is `HomeFixDemo!2026`; set `HOMEFIX_DEMO_PASSWORD` to a different value before seeding if preferred. Demo listings and requests are labeled as examples, and the sample professionals have no fabricated reviews.
+
 ## Run without Docker
 
 ```sh

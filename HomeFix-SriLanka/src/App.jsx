@@ -3,6 +3,20 @@ import './App.css'
 import { api, jsonBody, readSession, saveSession } from './api'
 import LocationPicker from './LocationPicker'
 import RequestPhoto from './RequestPhoto'
+import PublicAuthPage from './PublicAuthPage'
+import SearchResults from './SearchResults'
+import ProviderProfile from './ProviderProfile'
+import WorkspaceScreens from './WorkspaceScreens'
+import PublicSiteFrame from './PublicSiteFrame'
+
+const sriLankanDistricts = ['Ampara', 'Anuradhapura', 'Badulla', 'Batticaloa', 'Colombo', 'Galle', 'Gampaha', 'Hambantota', 'Jaffna', 'Kalutara', 'Kandy', 'Kegalle', 'Kilinochchi', 'Kurunegala', 'Mannar', 'Matale', 'Matara', 'Monaragala', 'Mullaitivu', 'Nuwara Eliya', 'Polonnaruwa', 'Puttalam', 'Ratnapura', 'Trincomalee', 'Vavuniya']
+const publicAuthRoutes = ['/login', '/register', '/register/provider', '/forgot-password', '/reset-password']
+
+function dashboardPathForRole(role) {
+  if (role === 'PROVIDER') return '/provider/dashboard'
+  if (role === 'ADMIN') return '/admin/dashboard'
+  return '/customer/dashboard'
+}
 
 function statusClass(status = '') {
   return status.toLowerCase().replaceAll('_', '-')
@@ -31,8 +45,34 @@ function openStreetMapUrl(coordinates) {
   return `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=16/${latitude}/${longitude}`
 }
 
+function toPublicProvider(provider, index = 0) {
+  const tones = ['blue', 'purple', 'teal', 'pink']
+  const name = provider.businessName || provider.name || 'Home service professional'
+  return {
+    ...provider,
+    id: String(provider.id),
+    name,
+    role: provider.category?.name || provider.categoryName || provider.serviceName || 'Verified home service professional',
+    price: provider.indicativePriceFromLkr != null
+      ? `Rs. ${Number(provider.indicativePriceFromLkr).toLocaleString()}${provider.indicativePriceToLkr != null ? ` – ${Number(provider.indicativePriceToLkr).toLocaleString()}` : '+'}`
+      : 'Quote on request',
+    priceValue: provider.indicativePriceFromLkr == null ? null : Number(provider.indicativePriceFromLkr),
+    rating: Number(provider.ratingAverage || 0),
+    reviews: Number(provider.reviewCount || 0),
+    area: Array.isArray(provider.serviceAreas) && provider.serviceAreas.length ? provider.serviceAreas.join(', ') : 'Sri Lanka',
+    description: provider.description || '',
+    yearsExperience: provider.yearsExperience,
+    categoryIds: provider.categoryIds || (provider.categoryId ? [provider.categoryId] : []),
+    initials: name.slice(0, 2).toUpperCase(),
+    tone: tones[index % tones.length],
+  }
+}
+
 function App() {
   const [session, setSession] = useState(() => readSession())
+  const [publicPath, setPublicPath] = useState(() => window.location.pathname || '/')
+  const [publicSearch, setPublicSearch] = useState(() => window.location.search)
+  const [selectedPublicProvider, setSelectedPublicProvider] = useState(null)
   const [dbStatus, setDbStatus] = useState('checking')
   const [services, setServices] = useState([])
   const [districts, setDistricts] = useState([])
@@ -42,16 +82,70 @@ function App() {
   const [authForm, setAuthForm] = useState({
     email: '',
     password: '',
+    confirmPassword: '',
     displayName: '',
     phoneNumber: '',
     role: 'CUSTOMER',
     termsAccepted: false,
+    rememberMe: true,
   })
   const [authError, setAuthError] = useState('')
   const [authLoading, setAuthLoading] = useState(false)
   const [message, setMessage] = useState('')
   const homepageFrameRef = useRef(null)
   const [homepageFrameHeight, setHomepageFrameHeight] = useState(1200)
+
+  function navigatePublic(path) {
+    const next = new URL(path, window.location.origin)
+    window.history.pushState({}, '', `${next.pathname}${next.search}${next.hash}`)
+    setPublicPath(next.pathname)
+    setPublicSearch(next.search)
+    setAuthMode(null)
+    window.scrollTo(0, 0)
+  }
+
+  useEffect(() => {
+    const syncRoute = () => {
+      setPublicPath(window.location.pathname || '/')
+      setPublicSearch(window.location.search)
+    }
+    window.addEventListener('popstate', syncRoute)
+    return () => window.removeEventListener('popstate', syncRoute)
+  }, [])
+
+  useEffect(() => {
+    const role = session?.user?.role
+    const routeRole = publicPath.startsWith('/customer/') ? 'CUSTOMER'
+      : publicPath.startsWith('/provider/') ? 'PROVIDER'
+        : publicPath.startsWith('/admin/') ? 'ADMIN' : null
+    if (!role) {
+      if (routeRole) {
+        window.history.replaceState({}, '', '/login')
+        setPublicPath('/login')
+        setPublicSearch('')
+      }
+      return
+    }
+    const needsDashboard = publicAuthRoutes.includes(publicPath) || (routeRole && routeRole !== role)
+    if (!needsDashboard) return
+    const destination = dashboardPathForRole(role)
+    window.history.replaceState({}, '', destination)
+    setPublicPath(destination)
+    setPublicSearch('')
+  }, [session?.user?.role, publicPath])
+
+  useEffect(() => {
+    if (!publicPath.startsWith('/providers/')) return
+    const providerId = decodeURIComponent(publicPath.slice('/providers/'.length))
+    if (!providerId || selectedPublicProvider?.id === providerId) return
+    let active = true
+    api(`/providers/${encodeURIComponent(providerId)}`).then((provider) => {
+      if (active && provider) setSelectedPublicProvider(toPublicProvider(provider))
+    }).catch(() => {
+      if (active) navigatePublic('/search')
+    })
+    return () => { active = false }
+  }, [publicPath])
 
   const [requests, setRequests] = useState([])
   const [quotations, setQuotations] = useState([])
@@ -204,19 +298,14 @@ function App() {
     return () => { active = false }
   }, [])
 
-  useEffect(() => {
-    if (!session?.user) return undefined
-    const loadTimer = window.setTimeout(() => {
-      refreshAccountData(session.user)
-    }, 0)
-    return () => window.clearTimeout(loadTimer)
-  }, [session?.accessToken, session?.user])
-
   async function handleAuth(event) {
     event.preventDefault()
     setAuthError('')
     setAuthLoading(true)
     try {
+      if (authMode === 'register' && authForm.password !== authForm.confirmPassword) {
+        throw new Error('The passwords do not match.')
+      }
       const payload = authMode === 'register'
         ? {
             email: authForm.email,
@@ -232,10 +321,7 @@ function App() {
         method: 'POST',
         body: jsonBody(payload),
       })
-      saveSession(next)
-      setSession(next)
-      setActiveView('overview')
-      setAuthMode(null)
+      completeAuthentication(next, authForm.rememberMe)
     } catch (error) {
       setAuthError(error.message)
     } finally {
@@ -243,10 +329,28 @@ function App() {
     }
   }
 
+  async function completeAuthentication(next, remember = true, providerProfile = null) {
+    saveSession(next, remember)
+    setSession(next)
+    setActiveView('overview')
+    setAuthMode(null)
+    if (next?.user?.role === 'PROVIDER' && providerProfile) {
+      try {
+        await api('/providers/profile', { method: 'POST', body: jsonBody(providerProfile) })
+      } catch (error) {
+        setMessage(`Your account was created. Finish setting up your provider profile: ${error.message}`)
+        navigatePublic('/provider/profile')
+        return
+      }
+    }
+    navigatePublic(dashboardPathForRole(next?.user?.role))
+  }
+
   function logout() {
     saveSession(null)
     setSession(null)
     setActiveView('overview')
+    navigatePublic('/')
   }
 
   async function uploadRequestPhotos(event) {
@@ -502,14 +606,17 @@ function App() {
 
   useEffect(() => {
     const frame = homepageFrameRef.current
-    if (session?.user || !frame) return undefined
+    if (!frame) return undefined
 
     let observer
     let frameDocument
     let handleFrameAction
+    let handleFrameSearch
     const connectFrame = () => {
       frameDocument = frame.contentDocument
       if (!frameDocument) return
+      const requestedSection = window.location.pathname === '/' ? decodeURIComponent(window.location.hash.slice(1)) : ''
+      if (requestedSection) frameDocument.getElementById(requestedSection)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
       const syncHeight = () => {
         const documentHeight = Math.max(
@@ -525,20 +632,61 @@ function App() {
       }
 
       handleFrameAction = (event) => {
+        const routeLink = event.target.closest?.('a[data-route]')
+        if (routeLink) {
+          event.preventDefault()
+          event.stopPropagation()
+          navigatePublic(routeLink.dataset.route)
+          return
+        }
         const button = event.target.closest?.('button')
         if (!button) return
         const label = button.textContent.trim().toLowerCase()
         if (/\b(log in|sign in)\b/.test(label)) {
           event.preventDefault()
           event.stopPropagation()
-          openAuth('login')
-        } else if (/\b(sign up|get started|create account|join homefix|join as a provider|view profile|professional profile)\b/.test(label)) {
+          navigatePublic('/login')
+        } else if (/\b(view profile|professional profile)\b/.test(label)) {
           event.preventDefault()
           event.stopPropagation()
-          openAuth('register')
+          const name = button.closest('article')?.querySelector('h3')?.textContent?.trim()
+          api('/providers').then((rows) => {
+            const provider = (Array.isArray(rows) ? rows : []).find((item) =>
+              (item.businessName || item.name || '').toLowerCase() === name?.toLowerCase(),
+            )
+            if (provider) {
+              setSelectedPublicProvider(toPublicProvider(provider))
+              navigatePublic(`/providers/${encodeURIComponent(provider.id)}`)
+            } else navigatePublic('/search')
+          }).catch(() => navigatePublic('/search'))
+        } else if (/\b(apply as a provider|join as a provider)\b/.test(label)) {
+          event.preventDefault()
+          event.stopPropagation()
+          navigatePublic('/register/provider')
+        } else if (/\b(sign up|get started|create account|join homefix)\b/.test(label)) {
+          event.preventDefault()
+          event.stopPropagation()
+          navigatePublic('/register')
+        } else if (/\bbrowse all providers\b/.test(label)) {
+          event.preventDefault()
+          event.stopPropagation()
+          navigatePublic('/search')
         }
       }
+      handleFrameSearch = (event) => {
+        if (event.target?.id !== 'searchForm') return
+        event.preventDefault()
+        const form = event.target
+        const params = new URLSearchParams()
+        const selectedServiceName = form.querySelector('#svc')?.value
+        const categoryId = services.find((service) => service.name === selectedServiceName)?.id || ''
+        const area = form.querySelector('#area')?.value?.trim()
+        if (categoryId) params.set('categoryId', categoryId)
+        if (area) params.set('area', area)
+        navigatePublic(`/search${params.size ? `?${params}` : ''}`)
+      }
       frameDocument.addEventListener('click', handleFrameAction, true)
+      frameDocument.addEventListener('submit', handleFrameSearch, true)
     }
 
     frame.addEventListener('load', connectFrame)
@@ -547,8 +695,9 @@ function App() {
       frame.removeEventListener('load', connectFrame)
       observer?.disconnect()
       if (frameDocument && handleFrameAction) frameDocument.removeEventListener('click', handleFrameAction, true)
+      if (frameDocument && handleFrameSearch) frameDocument.removeEventListener('submit', handleFrameSearch, true)
     }
-  }, [session?.user])
+  }, [session?.user, publicPath, services])
 
   function renderOverview() {
     const customerRequests = requests.length
@@ -587,7 +736,73 @@ function App() {
             </article>
           ))}
         </div>
+        {role === 'CUSTOMER' ? renderCustomerDashboard() : null}
       </>
+    )
+  }
+
+  function renderCustomerDashboard() {
+    const openRequests = requests.filter((item) => ['OPEN', 'QUOTED'].includes(item.status))
+    const activeBookings = bookings.filter((item) => !['COMPLETED', 'CANCELLED', 'DISPUTED'].includes(item.status))
+    const completedBookings = bookings.filter((item) => item.status === 'COMPLETED')
+    const latestQuotes = [...quotations].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)).slice(0, 4)
+    const latestBookings = [...activeBookings].sort((a, b) => new Date(a.preferredDateTime || a.createdAt || 0) - new Date(b.preferredDateTime || b.createdAt || 0)).slice(0, 3)
+    const latestRequests = [...requests].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)).slice(0, 4)
+    const displayName = session?.user?.displayName?.split(' ')[0] || 'there'
+
+    return (
+      <section className="customer-dashboard" aria-label="Customer dashboard">
+        <div className="customer-welcome-card">
+          <div>
+            <span className="section-kicker">Your HomeFix</span>
+            <h2>Good to see you, {displayName}</h2>
+            <p>Keep your requests, quotations and home service bookings moving.</p>
+          </div>
+          <button type="button" className="primary-button" onClick={() => setActiveView('requests')}>＋ New service request</button>
+        </div>
+
+        <div className="customer-summary-grid">
+          <button type="button" className="customer-summary-card" onClick={() => setActiveView('requests')}>
+            <span className="customer-summary-icon">⌂</span><span>Open requests</span><strong>{openRequests.length}</strong><small>View your service requests →</small>
+          </button>
+          <button type="button" className="customer-summary-card" onClick={() => setActiveView('requests')}>
+            <span className="customer-summary-icon coral">▤</span><span>Quotes to review</span><strong>{quotations.length}</strong><small>Compare provider offers →</small>
+          </button>
+          <button type="button" className="customer-summary-card" onClick={() => setActiveView('bookings')}>
+            <span className="customer-summary-icon green">▣</span><span>Active bookings</span><strong>{activeBookings.length}</strong><small>Track your appointments →</small>
+          </button>
+          <button type="button" className="customer-summary-card" onClick={() => setActiveView('bookings')}>
+            <span className="customer-summary-icon violet">✓</span><span>Completed jobs</span><strong>{completedBookings.length}</strong><small>See your finished work →</small>
+          </button>
+        </div>
+
+        <div className="customer-dashboard-columns">
+          <section className="customer-dashboard-panel customer-quotes-panel">
+            <div className="customer-panel-heading"><div><span className="section-kicker">Next step</span><h2>Quotations to review</h2><p>Choose an offer to confirm your next home service.</p></div><button type="button" className="link-button" onClick={() => setActiveView('requests')}>All requests →</button></div>
+            {latestQuotes.length ? <div className="customer-quote-list">{latestQuotes.map((quote) => {
+              const request = requests.find((item) => item.id === quote.requestId)
+              return <article className="customer-quote-row" key={quote.id}>
+                <span className="customer-row-icon">▤</span>
+                <div className="customer-row-copy"><strong>{request?.description || 'Service quotation'}</strong><span>{quote.providerName || quote.provider?.businessName || 'HomeFix provider'} · {quote.workScope || 'Quotation received'}</span></div>
+                <strong className="customer-quote-price">{formatMoney(quote.priceLkr)}</strong>
+                {quote.status === 'ACTIVE' ? <button type="button" className="small-button" onClick={() => acceptQuotation(quote.id)}>Accept</button> : <span className={`status-badge ${statusClass(quote.status)}`}>{quote.status.replaceAll('_', ' ')}</span>}
+              </article>
+            })}</div> : <div className="customer-dashboard-empty"><span>▤</span><strong>No quotations yet</strong><p>Quotes from providers will appear here when they respond to your requests.</p><button type="button" className="secondary-button" onClick={() => setActiveView('requests')}>View my requests</button></div>}
+          </section>
+
+          <section className="customer-dashboard-panel">
+            <div className="customer-panel-heading"><div><span className="section-kicker">Coming up</span><h2>Active bookings</h2><p>Your next scheduled home services.</p></div><button type="button" className="link-button" onClick={() => setActiveView('bookings')}>View all →</button></div>
+            {latestBookings.length ? <div className="customer-booking-list">{latestBookings.map((booking) => <article className="customer-booking-row" key={booking.id}><span className="customer-row-icon green">⌂</span><div className="customer-row-copy"><strong>{booking.description || 'Home service booking'}</strong><span>{booking.area || 'Location not set'} · {formatDate(booking.preferredDateTime || booking.createdAt)}</span></div><span className={`status-badge ${statusClass(booking.status)}`}>{booking.status.replaceAll('_', ' ')}</span></article>)}</div> : <div className="customer-dashboard-empty compact"><strong>No active bookings</strong><p>Once you accept a quotation, your appointment will show up here.</p></div>}
+          </section>
+
+          <section className="customer-dashboard-panel">
+            <div className="customer-panel-heading"><div><span className="section-kicker">Recent</span><h2>Your service requests</h2></div><button type="button" className="link-button" onClick={() => setActiveView('requests')}>View all →</button></div>
+            {latestRequests.length ? <div className="customer-request-list">{latestRequests.map((request) => <article className="customer-request-row" key={request.id}><div className="customer-row-copy"><strong>{request.description || 'Service request'}</strong><span>{request.area || 'Location not set'} · {formatDate(request.createdAt || request.preferredDateTime)}</span></div><span className={`status-badge ${statusClass(request.status)}`}>{request.status.replaceAll('_', ' ')}</span></article>)}</div> : <div className="customer-dashboard-empty compact"><strong>Start with your first request</strong><p>Tell us what needs fixing and providers can send you quotations.</p><button type="button" className="primary-button" onClick={() => setActiveView('requests')}>Create a request</button></div>}
+          </section>
+
+          <aside className="customer-dashboard-tip"><span>✦</span><div><strong>Need a hand around the house?</strong><p>Describe the job once, then compare quotations from local providers.</p><button type="button" className="link-button" onClick={() => setActiveView('requests')}>Request a service →</button></div></aside>
+        </div>
+      </section>
     )
   }
 
@@ -859,9 +1074,44 @@ function App() {
     )
   }
 
+  const publicHomeAnchor = publicPath === '/' && Boolean(window.location.hash)
+  const publicMarketplaceRoute = publicPath === '/search' || publicPath.startsWith('/providers/') || publicHomeAnchor
+  const publicPage = publicAuthRoutes.includes(publicPath)
+    ? <PublicAuthPage
+        route={publicPath}
+        search={publicSearch}
+        services={services}
+        onNavigate={navigatePublic}
+        onAuthenticated={completeAuthentication}
+      />
+    : publicPath === '/search'
+      ? <PublicSiteFrame onNavigate={navigatePublic} session={session} active="Services"><SearchResults
+          services={services}
+          initialProfessionals={[]}
+          searchParams={new URLSearchParams(publicSearch)}
+          onSearch={(query) => navigatePublic(`/search${query ? `?${query}` : ''}`)}
+          onViewProfile={(provider) => {
+            setSelectedPublicProvider(provider)
+            navigatePublic(`/providers/${encodeURIComponent(provider.id)}`)
+          }}
+        /></PublicSiteFrame>
+      : publicPath.startsWith('/providers/')
+        ? selectedPublicProvider
+          ? <PublicSiteFrame onNavigate={navigatePublic} session={session} active="Providers"><ProviderProfile
+              provider={selectedPublicProvider}
+              session={session}
+              onBack={() => navigatePublic('/search')}
+              onLogin={() => navigatePublic('/login')}
+              onNavigate={navigatePublic}
+            /></PublicSiteFrame>
+          : <div className="public-route-loading" role="status">Loading provider profile…</div>
+        : null
+
   return (
-    <div className={session?.user ? 'site-root signed-in' : 'site-root'}>
-      {session?.user ? renderApp() : (
+    <div className={session?.user && !publicMarketplaceRoute ? 'site-root signed-in' : 'site-root'}>
+      {session?.user && !publicMarketplaceRoute
+        ? <WorkspaceScreens route={publicPath === '/' ? dashboardPathForRole(session.user.role) : publicPath} search={publicSearch} user={session.user} onNavigate={navigatePublic} onLogout={logout} />
+        : publicPage ?? (
         <iframe
           ref={homepageFrameRef}
           title="HomeFix homepage"
@@ -888,23 +1138,42 @@ function App() {
       ) : null}
 
       {authMode ? (
-        <div className="modal-backdrop auth-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-          <div className={`modal-card auth-card auth-card-${authMode}`}>
-            <div className="modal-heading"><div><span className="section-kicker">{authMode === 'login' ? 'Welcome back' : 'Join HomeFix'}</span><h2 id="auth-title">{authMode === 'login' ? 'Sign in to your account' : 'Create your account'}</h2></div><button type="button" className="close-button" aria-label="Close" onClick={() => setAuthMode(null)}>×</button></div>
-            <form className="auth-form" onSubmit={handleAuth}>
-              {authMode === 'register' ? <>
-                <label><span>Account type</span><select value={authForm.role} onChange={(e) => setAuthForm({ ...authForm, role: e.target.value })}><option value="CUSTOMER">Customer</option><option value="PROVIDER">Service Provider</option></select></label>
-                <label><span>Full name</span><input value={authForm.displayName} onChange={(e) => setAuthForm({ ...authForm, displayName: e.target.value })} placeholder="Nimal Perera" /></label>
-                <label><span>Phone number</span><input value={authForm.phoneNumber} onChange={(e) => setAuthForm({ ...authForm, phoneNumber: e.target.value })} placeholder="0771234567" /></label>
-              </> : null}
-              <label><span>Email address</span><input required type="email" value={authForm.email} onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })} placeholder="you@example.com" /></label>
-              <label><span>Password</span><input required type="password" minLength={authMode === 'register' ? 12 : 1} value={authForm.password} onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })} placeholder="••••••••••••" /></label>
-              {authMode === 'register' ? <label className="checkbox-row"><input type="checkbox" required checked={authForm.termsAccepted} onChange={(e) => setAuthForm({ ...authForm, termsAccepted: e.target.checked })} /><span>I accept the Terms of Service and Privacy Notice.</span></label> : null}
-              {authError ? <p className="auth-error">{authError}</p> : null}
-              <button type="submit" className="primary-button" disabled={authLoading}>{authLoading ? 'Please wait...' : authMode === 'login' ? 'Sign in' : 'Create account'}</button>
-            </form>
-            <p className="auth-switch">{authMode === 'login' ? 'New to HomeFix?' : 'Already have an account?' } <button type="button" onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}>{authMode === 'login' ? 'Create account' : 'Sign in'}</button></p>
-          </div>
+        <div className={`auth-screen auth-screen-${authMode}`} role="dialog" aria-modal="true" aria-labelledby="auth-title">
+          <aside className="auth-story">
+            <button type="button" className="auth-brand" onClick={() => setAuthMode(null)}><span className="auth-brand-icon">H</span>HomeFix</button>
+            <div className="auth-story-copy">
+              <span className="auth-overline">HOMEFIX SRI LANKA</span>
+              <h1>{authMode === 'login' ? 'Welcome back to a home that works.' : 'Find trusted help for every home job.'}</h1>
+              <p>Connect with reliable, verified professionals and keep every home service in one simple place.</p>
+              <ul><li><span>✓</span>Admin-verified professionals</li><li><span>✓</span>Clear, itemised quotations</li><li><span>✓</span>Track jobs from request to completion</li></ul>
+            </div>
+            <small className="auth-copyright">© 2026 HomeFix Sri Lanka</small>
+          </aside>
+          <section className="auth-form-side">
+            <button type="button" className="auth-close" aria-label="Close" onClick={() => setAuthMode(null)}>×</button>
+            <div className="auth-form-content">
+              <span className="auth-overline auth-mobile-overline">JOIN HOMEFIX</span>
+              <h2 id="auth-title">{authMode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
+              <p className="auth-intro">{authMode === 'login' ? 'Sign in to manage your home services.' : 'Choose how you will use HomeFix.'}</p>
+              <form className="auth-form" onSubmit={handleAuth}>
+                {authMode === 'register' ? <>
+                  <fieldset className="auth-account-types auth-field-full"><legend>Account type</legend>
+                    {[['CUSTOMER', 'Customer', 'Find & book services'], ['PROVIDER', 'Service provider', 'Offer services & get jobs']].map(([role, title, subtitle]) => <button type="button" key={role} className={`auth-role-card ${authForm.role === role ? 'selected' : ''}`} onClick={() => setAuthForm({ ...authForm, role })} aria-pressed={authForm.role === role}><span className="auth-role-radio"/><strong>{title}</strong><small>{subtitle}</small></button>)}
+                  </fieldset>
+                  <label className="auth-field-full"><span>Full name *</span><input required autoComplete="name" value={authForm.displayName} onChange={(e) => setAuthForm({ ...authForm, displayName: e.target.value })} placeholder="e.g. Kavindu Silva" /></label>
+                  <label><span>Email address *</span><input required type="email" autoComplete="email" value={authForm.email} onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })} placeholder="name@example.com" /></label>
+                  <label><span>Phone number *</span><input required type="tel" autoComplete="tel" value={authForm.phoneNumber} onChange={(e) => setAuthForm({ ...authForm, phoneNumber: e.target.value })} placeholder="077 XXX XXXX" /></label>
+                  <label className="auth-field-full"><span>District *</span><select required defaultValue=""><option value="" disabled>Select your district</option>{sriLankanDistricts.map((district) => <option key={district}>{district}</option>)}</select></label>
+                </> : <label><span>Email address</span><input required type="email" autoComplete="username" value={authForm.email} onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })} placeholder="name@example.com" /></label>}
+                <label className={authMode === 'register' ? '' : 'auth-field-full'}><span>Password{authMode === 'register' ? ' *' : ''}</span><input required type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} minLength={authMode === 'register' ? 12 : 1} maxLength={72} value={authForm.password} onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })} placeholder={authMode === 'register' ? 'At least 12 characters' : 'Enter your password'} /></label>
+                {authMode === 'register' ? <label><span>Confirm password *</span><input required type="password" autoComplete="new-password" minLength={12} maxLength={72} value={authForm.confirmPassword} onChange={(e) => setAuthForm({ ...authForm, confirmPassword: e.target.value })} placeholder="Repeat password" /></label> : <label className="auth-remember"><input type="checkbox" checked={authForm.rememberMe} onChange={(e) => setAuthForm({ ...authForm, rememberMe: e.target.checked })} /><span>Remember me</span></label>}
+                {authMode === 'register' ? <label className="checkbox-row auth-field-full"><input type="checkbox" required checked={authForm.termsAccepted} onChange={(e) => setAuthForm({ ...authForm, termsAccepted: e.target.checked })} /><span>I accept the Terms of Service and Privacy Notice.</span></label> : null}
+                {authError ? <p className="auth-error auth-field-full" role="alert">{authError}</p> : null}
+                <button type="submit" className="auth-submit" disabled={authLoading}>{authLoading ? 'Please wait...' : authMode === 'login' ? 'Sign in' : 'Create account'}</button>
+              </form>
+              <p className="auth-switch">{authMode === 'login' ? 'New to HomeFix?' : 'Already have an account?' } <button type="button" onClick={() => { setAuthError(''); setAuthMode(authMode === 'login' ? 'register' : 'login') }}>{authMode === 'login' ? 'Create an account' : 'Sign in'}</button></p>
+            </div>
+          </section>
         </div>
       ) : null}
     </div>
