@@ -1,0 +1,458 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>HomeFix Homepage</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: dark hero + tonal sections, Material 3 colour roles from the HomeFix navy / crimson / peach palette */
+:root{
+  color-scheme: light;
+  --md-primary:#b4182d; --md-on-primary:#ffffff;
+  --md-primary-container:#fde4e6; --md-on-primary-container:#410008;
+  --md-secondary:#242b49; --md-secondary-container:#e4e6f4; --md-on-secondary-container:#0d1330;
+  --md-accent:#fdaa81;
+  --md-surface:#fbf8f9; --md-surface-low:#f6f2f4; --md-surface-container:#f0ebee; --md-surface-lowest:#ffffff;
+  --md-on-surface:#181a2f; --md-on-surface-variant:#4a5470;
+  --md-outline:#c9c3cb; --md-outline-variant:#e6e0e5;
+  --md-inverse-surface:#141629;
+  --font:'Inter','Roboto',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+body{
+  background:var(--md-surface); color:var(--md-on-surface);
+  font-family:var(--font); -webkit-font-smoothing:antialiased; margin:0;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:#fff}
+.wrap{
+  width:100%; max-width:1360px; margin-inline:auto;
+  padding-left:max(20px,env(safe-area-inset-left,0px));
+  padding-right:max(20px,env(safe-area-inset-right,0px));
+}
+@media (min-width:640px){.wrap{padding-left:max(32px,env(safe-area-inset-left,0px));padding-right:max(32px,env(safe-area-inset-right,0px))}}
+@media (min-width:1536px){.wrap{max-width:1480px}}
+.site-header{position:sticky;top:env(safe-area-inset-top,0px);z-index:50}
+.fab{bottom:calc(1.25rem + env(safe-area-inset-bottom,0px))}
+button{font-family:inherit;cursor:pointer}
+*:focus-visible{outline:3px solid rgba(180,24,45,.45);outline-offset:2px}
+.min-w-0-all > *{min-width:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+
+<div class="min-h-screen">
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-[var(--md-primary)] focus:px-4 focus:py-2 focus:text-white">Skip to content</a>
+
+  <!-- TOP APP BAR -->
+  <header class="site-header border-b border-[var(--md-outline-variant)] bg-white/90 backdrop-blur-xl">
+    <div class="wrap flex h-20 items-center justify-between">
+      <a href="#" aria-label="HomeFix home" class="flex items-center gap-2.5">
+        <span class="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#242b49] to-[#541628] text-white shadow-md"><i data-lucide="wrench" class="h-5 w-5"></i></span>
+        <span class="text-2xl font-extrabold tracking-tight">HomeFix</span>
+      </a>
+      <nav id="nav" class="hidden items-center gap-1 text-sm font-semibold lg:flex" aria-label="Primary"></nav>
+      <div class="hidden items-center gap-3 lg:flex">
+        <div id="lang" class="flex rounded-full bg-[var(--md-surface-container)] p-1 text-xs font-bold" role="group" aria-label="Language"></div>
+        <button class="btn-text rounded-full px-5 py-2.5 text-sm font-semibold text-[var(--md-primary)] transition hover:bg-[var(--md-primary-container)]">Log in</button>
+        <button class="rounded-full bg-[var(--md-primary)] px-6 py-2.5 text-sm font-semibold text-white transition hover:shadow-lg hover:brightness-95">Sign up</button>
+      </div>
+      <button id="menuBtn" class="rounded-full p-2.5 text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container)] lg:hidden" aria-label="Toggle menu" aria-expanded="false"><i data-lucide="menu" class="h-6 w-6"></i></button>
+    </div>
+    <div id="mobileMenu" class="hidden border-t border-[var(--md-outline-variant)] bg-white lg:hidden">
+      <div class="wrap flex flex-col gap-1 py-4">
+        <div id="mobileNav" class="flex flex-col gap-1"></div>
+        <div class="mt-2 flex gap-3">
+          <button class="flex-1 rounded-full border border-[var(--md-outline)] py-3 text-sm font-semibold text-[var(--md-primary)]">Log in</button>
+          <button class="flex-1 rounded-full bg-[var(--md-primary)] py-3 text-sm font-semibold text-white">Sign up</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="pt-6 sm:pt-8">
+      <div class="wrap">
+        <div class="relative overflow-hidden rounded-[28px] bg-[var(--md-inverse-surface)] text-white sm:rounded-[40px]">
+          <div class="pointer-events-none absolute -right-24 -top-32 h-[460px] w-[460px] rounded-full bg-[#fdaa81]/15"></div>
+          <div class="pointer-events-none absolute -bottom-40 left-1/3 h-[380px] w-[380px] rounded-full bg-white/[0.03]"></div>
+
+          <div class="relative grid items-center gap-12 px-6 py-12 sm:px-10 lg:grid-cols-12 lg:px-16 lg:py-20 min-w-0-all">
+            <div class="lg:col-span-7">
+              <span class="inline-flex items-center gap-2 rounded-full border border-[#fdaa81]/30 bg-[#fdaa81]/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--md-accent)]"><i data-lucide="badge-check" class="h-4 w-4"></i> Admin-verified providers</span>
+              <h1 class="mt-6 text-[40px] font-extrabold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl xl:text-[4.25rem]" style="text-wrap:balance">Find trusted home service <span class="text-[var(--md-accent)]">professionals</span></h1>
+              <p class="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">Describe your problem, compare itemised quotations from verified electricians, plumbers, AC technicians and more, then book with confidence.</p>
+
+              <form id="searchForm" role="search" class="mt-9 grid gap-2 rounded-[28px] bg-white p-2 text-[var(--md-on-surface)] shadow-2xl shadow-black/30 md:grid-cols-[1fr_1fr_auto] md:rounded-full">
+                <label for="svc" class="flex items-center gap-3 rounded-full px-5 py-3 md:border-r md:border-[var(--md-outline-variant)] md:rounded-r-none">
+                  <i data-lucide="search" class="h-5 w-5 shrink-0 text-[var(--md-on-surface-variant)]"></i>
+                  <span class="grid w-full min-w-0">
+                    <span class="text-[10px] font-bold uppercase tracking-widest text-[var(--md-on-surface-variant)]">What do you need?</span>
+                    <select id="svc" class="w-full cursor-pointer bg-transparent text-sm font-semibold focus:outline-none"></select>
+                  </span>
+                </label>
+                <label for="area" class="flex items-center gap-3 rounded-full px-5 py-3">
+                  <i data-lucide="map-pin" class="h-5 w-5 shrink-0 text-[var(--md-on-surface-variant)]"></i>
+                  <span class="grid w-full min-w-0">
+                    <span class="text-[10px] font-bold uppercase tracking-widest text-[var(--md-on-surface-variant)]">Service area</span>
+                    <input id="area" value="Colombo 05" placeholder="e.g. Colombo 05" class="w-full bg-transparent text-sm font-semibold placeholder-slate-400 focus:outline-none">
+                  </span>
+                </label>
+                <button type="submit" class="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--md-primary)] px-9 py-4 text-sm font-semibold text-white transition hover:shadow-lg hover:brightness-95"><i data-lucide="search" class="h-4 w-4"></i> Search</button>
+              </form>
+
+              <div class="mt-5 flex flex-wrap items-center gap-2 text-xs">
+                <span class="text-slate-400">Popular:</span>
+                <span id="chips" class="contents"></span>
+              </div>
+
+              <div class="mt-8 flex flex-wrap items-center gap-x-8 gap-y-3 text-sm font-medium text-slate-300">
+                <span class="flex items-center gap-2"><i data-lucide="shield-check" class="h-4 w-4 text-[var(--md-accent)]"></i> Admin-verified</span>
+                <span class="flex items-center gap-2"><i data-lucide="file-text" class="h-4 w-4 text-[var(--md-accent)]"></i> Compare quotes</span>
+                <span class="flex items-center gap-2"><i data-lucide="banknote" class="h-4 w-4 text-[var(--md-accent)]"></i> Prices in LKR</span>
+              </div>
+            </div>
+
+            <div class="relative lg:col-span-5">
+              <div class="mx-auto max-w-md rounded-[28px] border border-white/10 bg-white/[0.06] p-5 backdrop-blur-sm sm:p-6">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <p class="text-[11px] font-bold uppercase tracking-widest text-[var(--md-accent)]">Your request</p>
+                    <p class="mt-1 font-bold">Fix kitchen wiring · Colombo 05</p>
+                  </div>
+                  <span class="shrink-0 rounded-full bg-emerald-400/15 px-3 py-1 text-[11px] font-bold text-emerald-300">3 quotes</span>
+                </div>
+                <div id="quotes" class="space-y-3"></div>
+                <button class="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--md-accent)] py-3.5 text-sm font-extrabold text-[var(--md-inverse-surface)] transition hover:brightness-95">Compare &amp; book <i data-lucide="arrow-right" class="h-4 w-4"></i></button>
+              </div>
+              <div class="absolute -left-2 -top-5 hidden items-center gap-2.5 rounded-2xl bg-white p-3 pr-4 text-[var(--md-on-surface)] shadow-xl sm:flex xl:-left-8">
+                <span class="grid h-9 w-9 place-items-center rounded-xl bg-[var(--md-primary-container)] text-[var(--md-primary)]"><i data-lucide="shield-check" class="h-5 w-5"></i></span>
+                <span><span class="block text-xs font-extrabold">Verified pros</span><span class="block text-[11px] text-[var(--md-on-surface-variant)]">Trusted local help</span></span>
+              </div>
+              <div class="absolute -bottom-5 -right-2 hidden items-center gap-2.5 rounded-2xl bg-white p-3 pr-4 text-[var(--md-on-surface)] shadow-xl sm:flex xl:-right-6">
+                <span class="grid h-9 w-9 place-items-center rounded-xl bg-amber-50 text-amber-500"><i data-lucide="clock" class="h-5 w-5"></i></span>
+                <span><span class="block text-xs font-extrabold">15 min</span><span class="block text-[11px] text-[var(--md-on-surface-variant)]">Average response</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STATS -->
+    <section class="py-6">
+      <div class="wrap">
+        <div id="stats" class="grid grid-cols-2 rounded-[28px] border border-[var(--md-outline-variant)] bg-white py-6 shadow-sm md:grid-cols-4 md:divide-x md:divide-[var(--md-outline-variant)]"></div>
+      </div>
+    </section>
+
+    <!-- SERVICES -->
+    <section class="py-20" id="services">
+      <div class="wrap">
+        <div class="mb-10 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span class="text-[12px] font-bold uppercase tracking-[0.14em] text-[var(--md-primary)]">Browse the marketplace</span>
+            <h2 class="mt-2 text-[28px] font-extrabold leading-[1.15] tracking-tight sm:text-[36px]">Explore our services</h2>
+            <p class="mt-2 max-w-2xl text-base leading-relaxed text-[var(--md-on-surface-variant)]">Verified professionals across the most common home-maintenance needs.</p>
+          </div>
+          <a href="#services" class="inline-flex items-center gap-1 rounded-full px-4 py-2 text-sm font-semibold text-[var(--md-primary)] hover:bg-[var(--md-primary-container)]">View all <i data-lucide="chevron-right" class="h-4 w-4"></i></a>
+        </div>
+        <div id="serviceGrid" class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6"></div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section class="border-y border-[var(--md-outline-variant)] bg-white py-20" id="how">
+      <div class="wrap">
+        <div class="mb-10">
+          <span class="text-[12px] font-bold uppercase tracking-[0.14em] text-[var(--md-primary)]">How it works</span>
+          <h2 class="mt-2 text-[28px] font-extrabold leading-[1.15] tracking-tight sm:text-[36px]">Request, compare, book</h2>
+          <p class="mt-2 max-w-2xl text-base leading-relaxed text-[var(--md-on-surface-variant)]">A four-step process, controlled end to end by the platform.</p>
+        </div>
+        <div id="steps" class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4"></div>
+      </div>
+    </section>
+
+    <!-- PROVIDERS -->
+    <section class="py-20" id="providers">
+      <div class="wrap">
+        <div class="mb-10 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span class="text-[12px] font-bold uppercase tracking-[0.14em] text-[var(--md-primary)]">Made for your home</span>
+            <h2 id="provTitle" class="mt-2 text-[28px] font-extrabold leading-[1.15] tracking-tight sm:text-[36px]">Top-rated professionals near you</h2>
+          </div>
+          <button class="rounded-full border border-[var(--md-outline)] px-5 py-2.5 text-sm font-semibold text-[var(--md-primary)] transition hover:bg-[var(--md-primary-container)]">Browse all providers</button>
+        </div>
+        <div id="providerGrid" class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4"></div>
+      </div>
+    </section>
+
+    <!-- TESTIMONIALS -->
+    <section class="border-y border-[var(--md-outline-variant)] bg-white py-20">
+      <div class="wrap">
+        <div class="mb-10">
+          <span class="text-[12px] font-bold uppercase tracking-[0.14em] text-[var(--md-primary)]">Customer stories</span>
+          <h2 class="mt-2 text-[28px] font-extrabold leading-[1.15] tracking-tight sm:text-[36px]">Homes fixed, people happy</h2>
+          <p class="mt-2 max-w-2xl text-base leading-relaxed text-[var(--md-on-surface-variant)]">Sample feedback shown for layout. Real reviews appear after completed bookings.</p>
+        </div>
+        <div id="stories" class="grid gap-6 md:grid-cols-3"></div>
+      </div>
+    </section>
+
+    <!-- TRUST -->
+    <section class="py-20">
+      <div class="wrap">
+        <div class="grid items-center gap-10 rounded-[28px] bg-[var(--md-surface-container)] p-8 sm:rounded-[40px] sm:p-12 lg:grid-cols-12">
+          <div class="lg:col-span-5">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700"><i data-lucide="shield-check" class="h-3.5 w-3.5"></i> Trust &amp; Safety</span>
+            <h2 class="mt-4 text-[28px] font-extrabold leading-tight tracking-tight sm:text-[36px]">What does “Verified” mean on HomeFix?</h2>
+            <p class="mt-4 leading-relaxed text-[var(--md-on-surface-variant)]">A provider is shown as Verified only after an administrator reviews their submitted evidence and records a decision. Private documents are never displayed publicly.</p>
+          </div>
+          <ul id="verified" class="space-y-3 lg:col-span-7"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="pb-20">
+      <div class="wrap">
+        <div class="relative overflow-hidden rounded-[28px] bg-[var(--md-inverse-surface)] p-8 sm:rounded-[40px] sm:p-12 lg:p-16">
+          <div class="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[#fdaa81]/15"></div>
+          <div class="relative flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
+            <div>
+              <h2 class="text-[28px] font-extrabold tracking-tight text-white sm:text-[36px]">Are you a skilled worker?</h2>
+              <p class="mt-3 max-w-xl text-slate-300">Create a professional profile, receive nearby job requests and build a trusted reputation.</p>
+            </div>
+            <button class="inline-flex shrink-0 items-center gap-2 rounded-full bg-[var(--md-accent)] px-8 py-4 font-extrabold text-[var(--md-inverse-surface)] shadow-lg transition hover:brightness-95">Apply as a provider <i data-lucide="arrow-right" class="h-5 w-5"></i></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="bg-[#0e1020] pb-24 pt-16 text-sm text-slate-400 sm:pb-10">
+    <div class="wrap">
+      <div class="mb-12 grid gap-10 md:grid-cols-12">
+        <div class="space-y-4 md:col-span-5">
+          <div class="flex items-center gap-2.5">
+            <span class="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#242b49] to-[#541628] text-white"><i data-lucide="wrench" class="h-5 w-5"></i></span>
+            <span class="text-2xl font-extrabold tracking-tight text-white">HomeFix</span>
+          </div>
+          <p class="max-w-sm leading-relaxed">Trusted home service professionals across Sri Lanka: verified providers, transparent quotations, tracked jobs.</p>
+        </div>
+        <div id="footCols" class="contents"></div>
+      </div>
+      <div class="flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-xs text-slate-500 sm:flex-row">
+        <p>© 2026 HomeFix Sri Lanka • GEP4100 Software Design in Group • Academic prototype</p>
+        <div class="flex gap-5"><a href="#" class="hover:text-slate-300">Privacy</a><a href="#" class="hover:text-slate-300">Terms</a><a href="#" class="hover:text-slate-300">Support</a></div>
+      </div>
+    </div>
+  </footer>
+
+  <a href="#main" class="fab fixed left-1/2 z-40 inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-[var(--md-primary)] px-7 py-4 text-sm font-semibold text-white shadow-xl sm:hidden"><i data-lucide="search" class="h-4 w-4"></i> Find a pro</a>
+</div>
+
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script>
+(function () {
+  var NAV = ['Home', 'Services', 'How it works', 'Providers', 'Contact'];
+  var SERVICES = [
+    { name: 'Electrical', icon: 'zap', count: 120 },
+    { name: 'Plumbing', icon: 'droplet', count: 98 },
+    { name: 'AC install & repair', icon: 'snowflake', count: 74 },
+    { name: 'Cleaning', icon: 'sparkles', count: 188 },
+    { name: 'Carpentry', icon: 'hammer', count: 61 },
+    { name: 'Painting', icon: 'paintbrush', count: 57 }
+  ];
+  var STATS = [
+    { v: '500+', l: 'Verified providers' }, { v: '10K+', l: 'Jobs completed' },
+    { v: '15 min', l: 'Average response' }, { v: '4.8', l: 'Average rating', star: true }
+  ];
+  var STEPS = [
+    { icon: 'file-text', t: 'Request service', d: 'Describe the job, add photos, pick a time and location.' },
+    { icon: 'shield-check', t: 'Compare quotes', d: 'Receive itemised quotes with price, scope and availability.' },
+    { icon: 'circle-check', t: 'Book & track', d: 'Select one quote, then follow status from Scheduled to Completed.' },
+    { icon: 'star', t: 'Review', d: 'After completion, rate the provider to help others decide.' }
+  ];
+  var PROVIDERS = [
+    { ini: 'NP', name: 'Nimal Perera Electricals', trade: 'Electrical • Wiring • Repairs', cat: 'Electrical', rating: 4.8, reviews: 120, area: 'Colombo, Kandy', price: 2500, tone: '#242b49' },
+    { ini: 'KP', name: 'Kesun Plumbing Services', trade: 'Plumbing • Leak repair', cat: 'Plumbing', rating: 4.7, reviews: 84, area: 'Nugegoda, Maharagama', price: 2000, tone: '#b4182d' },
+    { ini: 'CA', name: 'CoolAir Technicians', trade: 'AC install & service', cat: 'AC install & repair', rating: 4.9, reviews: 92, area: 'Colombo 05', price: 3500, tone: '#541628' },
+    { ini: 'LC', name: 'Lanka Clean Pro', trade: 'Home & office cleaning', cat: 'Cleaning', rating: 4.5, reviews: 152, area: 'Galle, Matara', price: 4000, tone: '#37415c' }
+  ];
+  var QUOTES = [
+    { n: 'Nimal Perera', p: 'LKR 2,500', tag: 'Best price', tone: '#242b49', i: 'NP' },
+    { n: 'Kesun Plumbing', p: 'LKR 2,800', tag: 'Available today', tone: '#b4182d', i: 'KP' },
+    { n: 'CoolAir Tech', p: 'LKR 3,100', tag: 'Top rated', tone: '#541628', i: 'CA' }
+  ];
+  var STORIES = [
+    { q: 'I compared three itemised quotes in one evening and the electrician arrived exactly when promised.', n: 'Ishara W.', pl: 'Colombo 05', s: 'Electrical repair' },
+    { q: 'Knowing the plumber was admin-verified made it easy to let him in. Clear price, no surprises.', n: 'Dilshan P.', pl: 'Nugegoda', s: 'Leak repair' },
+    { q: 'Tracking the job from scheduled to completed felt professional. I left a review in a minute.', n: 'Anjali F.', pl: 'Kandy', s: 'AC servicing' }
+  ];
+  var VERIFIED = [
+    'Identity and experience evidence reviewed by an administrator',
+    'Decision, reason, reviewer and time are kept in an audit log',
+    'The badge appears only after approval, never before',
+    'Reviews can only be written after a completed booking'
+  ];
+  var FOOT = [
+    { t: 'Services', l: ['Electrical', 'Plumbing', 'AC repair', 'Cleaning', 'Carpentry', 'Painting'] },
+    { t: 'Company', l: ['How it works', 'Verification policy', 'Contact', 'Privacy notice'] },
+    { t: 'For providers', l: ['Join HomeFix', 'Provider guide', 'Terms of service'] }
+  ];
+
+  var state = { service: '', lang: 'EN', saved: [] };
+  var $ = function (id) { return document.getElementById(id); };
+  function icons() { if (window.lucide) window.lucide.createIcons(); }
+
+  function renderNav() {
+    var html = NAV.map(function (n, i) {
+      var cls = i === 0
+        ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]'
+        : 'text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container)] hover:text-[var(--md-on-surface)]';
+      return '<a href="#" class="rounded-full px-4 py-2 transition ' + cls + '"' + (i === 0 ? ' aria-current="page"' : '') + '>' + n + '</a>';
+    }).join('');
+    $('nav').innerHTML = html;
+    $('mobileNav').innerHTML = NAV.map(function (n) {
+      return '<a href="#" class="rounded-full px-4 py-3 font-semibold hover:bg-[var(--md-surface-container)]">' + n + '</a>';
+    }).join('');
+  }
+  function renderLang() {
+    $('lang').innerHTML = ['EN', 'SI'].map(function (l) {
+      var on = state.lang === l;
+      return '<button data-lang="' + l + '" aria-pressed="' + on + '" class="rounded-full px-3 py-1 transition ' +
+        (on ? 'bg-white text-[var(--md-on-surface)] shadow-sm' : 'text-[var(--md-on-surface-variant)]') + '">' + l + '</button>';
+    }).join('');
+  }
+  function renderSelect() {
+    $('svc').innerHTML = '<option value="">All services</option>' + SERVICES.map(function (s) {
+      return '<option' + (state.service === s.name ? ' selected' : '') + '>' + s.name + '</option>';
+    }).join('');
+  }
+  function renderChips() {
+    $('chips').innerHTML = SERVICES.slice(0, 4).map(function (s) {
+      var on = state.service === s.name;
+      var cls = on
+        ? 'border-transparent bg-[var(--md-accent)] text-[var(--md-inverse-surface)]'
+        : 'border-white/20 bg-white/5 text-slate-100 hover:border-[var(--md-accent)] hover:bg-[#fdaa81]/15';
+      return '<button type="button" data-svc="' + s.name + '" aria-pressed="' + on + '" class="flex items-center gap-1.5 rounded-full border px-3.5 py-2 font-semibold transition ' + cls + '"><i data-lucide="' + s.icon + '" class="h-3.5 w-3.5"></i> ' + s.name + '</button>';
+    }).join('');
+  }
+  function renderQuotes() {
+    $('quotes').innerHTML = QUOTES.map(function (q) {
+      return '<div class="flex items-center gap-3 rounded-2xl bg-white p-3.5 text-[var(--md-on-surface)] shadow-lg">' +
+        '<span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-sm font-extrabold text-white" style="background:' + q.tone + '">' + q.i + '</span>' +
+        '<div class="min-w-0 flex-1"><p class="truncate text-sm font-bold">' + q.n + '</p><p class="text-[11px] font-semibold text-[var(--md-primary)]">' + q.tag + '</p></div>' +
+        '<p class="text-sm font-extrabold">' + q.p + '</p></div>';
+    }).join('');
+  }
+  function renderStats() {
+    $('stats').innerHTML = STATS.map(function (s) {
+      return '<div class="px-6 py-3 text-center md:text-left"><div class="flex items-center justify-center gap-1.5 text-[32px] font-extrabold tracking-tight md:justify-start" style="font-variant-numeric:tabular-nums">' + s.v +
+        (s.star ? '<i data-lucide="star" class="h-5 w-5 fill-amber-400 text-amber-400"></i>' : '') +
+        '</div><div class="mt-1 text-sm font-medium text-[var(--md-on-surface-variant)]">' + s.l + '</div></div>';
+    }).join('');
+  }
+  function renderServices() {
+    $('serviceGrid').innerHTML = SERVICES.map(function (s) {
+      var sel = state.service === s.name;
+      return '<button data-svc="' + s.name + '" aria-pressed="' + sel + '" class="group min-w-0 rounded-[24px] border bg-white p-6 text-left shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#eab6a6] hover:shadow-lg ' +
+        (sel ? 'border-[#eab6a6]' : 'border-[var(--md-outline-variant)]') + '">' +
+        '<span class="grid h-12 w-12 place-items-center rounded-2xl transition group-hover:bg-[var(--md-primary)] group-hover:text-white ' +
+        (sel ? 'bg-[var(--md-primary)] text-white' : 'bg-[var(--md-secondary-container)] text-[var(--md-secondary)]') + '"><i data-lucide="' + s.icon + '" class="h-6 w-6"></i></span>' +
+        '<h4 class="mt-5 text-[15px] font-bold tracking-tight">' + s.name + '</h4>' +
+        '<p class="mt-1 text-xs font-medium text-[var(--md-on-surface-variant)]">' + s.count + ' providers</p></button>';
+    }).join('');
+  }
+  function renderSteps() {
+    $('steps').innerHTML = STEPS.map(function (s, i) {
+      return '<article class="relative overflow-hidden rounded-[28px] bg-[var(--md-surface-low)] p-7 transition duration-300 hover:-translate-y-1 hover:shadow-lg">' +
+        '<div class="mb-8 flex items-start justify-between"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-[var(--md-inverse-surface)] text-white"><i data-lucide="' + s.icon + '" class="h-6 w-6"></i></span>' +
+        '<span class="select-none text-5xl font-black text-[var(--md-outline-variant)]">0' + (i + 1) + '</span></div>' +
+        '<h3 class="text-[19px] font-bold tracking-tight">' + s.t + '</h3>' +
+        '<p class="mt-2 text-sm leading-relaxed text-[var(--md-on-surface-variant)]">' + s.d + '</p></article>';
+    }).join('');
+  }
+  function renderProviders() {
+    var list = PROVIDERS.filter(function (p) { return !state.service || p.cat === state.service; });
+    $('provTitle').textContent = state.service ? state.service + ' professionals' : 'Top-rated professionals near you';
+    if (!list.length) {
+      $('providerGrid').innerHTML = '<div class="col-span-full rounded-[24px] border border-dashed border-[var(--md-outline)] p-10 text-center text-[var(--md-on-surface-variant)]"><strong class="block text-[var(--md-on-surface)]">No professionals match this service yet.</strong>Pick another category or choose All services.</div>';
+      return;
+    }
+    $('providerGrid').innerHTML = list.map(function (p) {
+      var saved = state.saved.indexOf(p.name) > -1;
+      return '<article class="flex min-w-0 flex-col justify-between rounded-[28px] border border-[var(--md-outline-variant)] bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#eab6a6] hover:shadow-lg"><div>' +
+        '<div class="flex items-start justify-between"><span class="grid h-14 w-14 place-items-center rounded-2xl text-lg font-extrabold text-white" style="background:' + p.tone + '">' + p.ini + '</span>' +
+        '<button data-save="' + p.name + '" aria-pressed="' + saved + '" aria-label="Save ' + p.name + '" class="rounded-full p-2 text-[var(--md-on-surface-variant)] transition hover:bg-[var(--md-primary-container)] hover:text-[var(--md-primary)]"><i data-lucide="heart" class="h-5 w-5' + (saved ? ' fill-[#b4182d] text-[#b4182d]' : '') + '"></i></button></div>' +
+        '<h3 class="mt-4 font-bold leading-tight tracking-tight">' + p.name + '</h3>' +
+        '<p class="mt-1 text-xs text-[var(--md-on-surface-variant)]">' + p.trade + '</p>' +
+        '<div class="mt-4 flex items-center gap-1.5 text-sm font-bold"><i data-lucide="star" class="h-4 w-4 fill-amber-400 text-amber-400"></i> ' + p.rating + '<span class="text-xs font-normal text-[var(--md-on-surface-variant)]">(' + p.reviews + ' reviews)</span></div>' +
+        '<div class="mt-2 flex items-center gap-1.5 text-xs text-[var(--md-on-surface-variant)]"><i data-lucide="map-pin" class="h-3.5 w-3.5 shrink-0"></i> ' + p.area + '</div>' +
+        '<div class="mt-5 flex items-center justify-between border-t border-[var(--md-outline-variant)] pt-4"><span class="flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700"><i data-lucide="circle-check" class="h-3.5 w-3.5"></i> Verified</span>' +
+        '<span class="text-right"><span class="block text-[10px] font-semibold uppercase tracking-wider text-[var(--md-on-surface-variant)]">From</span><span class="text-sm font-extrabold" style="font-variant-numeric:tabular-nums">Rs. ' + p.price.toLocaleString('en-US') + '</span></span></div></div>' +
+        '<button class="mt-5 inline-flex w-full items-center justify-between rounded-full bg-[var(--md-secondary-container)] px-5 py-3 text-sm font-semibold text-[var(--md-on-secondary-container)] transition hover:shadow-md hover:brightness-95">View profile <i data-lucide="arrow-right" class="h-4 w-4"></i></button></article>';
+    }).join('');
+  }
+  function renderStories() {
+    $('stories').innerHTML = STORIES.map(function (t) {
+      var stars = '';
+      for (var i = 0; i < 5; i++) stars += '<i data-lucide="star" class="h-4 w-4 fill-amber-400 text-amber-400"></i>';
+      return '<figure class="m-0 flex min-w-0 flex-col justify-between rounded-[28px] bg-[var(--md-surface-low)] p-8"><div>' +
+        '<i data-lucide="quote" class="h-8 w-8 text-[#b4182d]/70"></i>' +
+        '<div class="mt-4 flex gap-0.5" aria-label="5 out of 5 stars">' + stars + '</div>' +
+        '<blockquote class="m-0 mt-4 text-[17px] leading-relaxed">“' + t.q + '”</blockquote></div>' +
+        '<figcaption class="mt-6 flex items-center gap-3 border-t border-[var(--md-outline-variant)] pt-5">' +
+        '<span class="grid h-10 w-10 place-items-center rounded-full bg-[var(--md-secondary-container)] text-sm font-bold text-[var(--md-secondary)]">' + t.n.charAt(0) + '</span>' +
+        '<span><span class="block text-sm font-bold">' + t.n + '</span><span class="block text-xs text-[var(--md-on-surface-variant)]">' + t.s + ' · ' + t.pl + '</span></span></figcaption></figure>';
+    }).join('');
+  }
+  function renderVerified() {
+    $('verified').innerHTML = VERIFIED.map(function (v) {
+      return '<li class="flex items-center gap-4 rounded-[20px] bg-white p-5 shadow-sm"><span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-600"><i data-lucide="circle-check" class="h-5 w-5"></i></span><span class="text-sm font-semibold">' + v + '</span></li>';
+    }).join('');
+  }
+  function renderFooter() {
+    $('footCols').innerHTML = FOOT.map(function (c) {
+      return '<nav aria-label="' + c.t + '" class="space-y-4 md:col-span-2"><h4 class="text-xs font-bold uppercase tracking-wider text-white">' + c.t + '</h4><ul class="m-0 list-none space-y-2.5 p-0 text-[13px]">' +
+        c.l.map(function (l) { return '<li><a href="#" class="transition hover:text-white">' + l + '</a></li>'; }).join('') + '</ul></nav>';
+    }).join('');
+  }
+
+  function setService(name) {
+    state.service = name;
+    renderSelect(); renderChips(); renderServices(); renderProviders(); icons();
+  }
+
+  renderNav(); renderLang(); renderSelect(); renderChips(); renderQuotes(); renderStats();
+  renderServices(); renderSteps(); renderProviders(); renderStories(); renderVerified(); renderFooter();
+  icons();
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-svc],[data-save],[data-lang],#menuBtn') : null;
+    if (!t) return;
+    if (t.id === 'menuBtn') {
+      var m = $('mobileMenu'); m.classList.toggle('hidden');
+      t.setAttribute('aria-expanded', String(!m.classList.contains('hidden')));
+      return;
+    }
+    if (t.dataset.lang) { state.lang = t.dataset.lang; renderLang(); return; }
+    if (t.dataset.save) {
+      var i = state.saved.indexOf(t.dataset.save);
+      if (i > -1) state.saved.splice(i, 1); else state.saved.push(t.dataset.save);
+      renderProviders(); icons(); return;
+    }
+    if (t.dataset.svc) {
+      setService(state.service === t.dataset.svc ? '' : t.dataset.svc);
+      var el = $('providers'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+  $('svc').addEventListener('change', function (e) { setService(e.target.value); });
+  $('searchForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var el = $('providers'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+})();
+</script>
+
+</body></html>

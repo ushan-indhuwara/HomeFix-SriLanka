@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import { api, jsonBody, readSession, saveSession } from './api'
-
-const serviceIcons = ['Electrical', 'Plumbing', 'AC Repair', 'Cleaning', 'Painting']
 
 function statusClass(status = '') {
   return status.toLowerCase().replaceAll('_', '-')
@@ -22,7 +20,6 @@ function App() {
   const [session, setSession] = useState(() => readSession())
   const [dbStatus, setDbStatus] = useState('checking')
   const [services, setServices] = useState([])
-  const [providers, setProviders] = useState([])
   const [activeView, setActiveView] = useState('overview')
   const [authMode, setAuthMode] = useState(null)
   const [authForm, setAuthForm] = useState({
@@ -36,6 +33,8 @@ function App() {
   const [authError, setAuthError] = useState('')
   const [authLoading, setAuthLoading] = useState(false)
   const [message, setMessage] = useState('')
+  const homepageFrameRef = useRef(null)
+  const [homepageFrameHeight, setHomepageFrameHeight] = useState(1200)
 
   const [requests, setRequests] = useState([])
   const [quotations, setQuotations] = useState([])
@@ -158,15 +157,13 @@ function App() {
     let active = true
     async function loadPublicData() {
       try {
-        const [health, serviceList, providerList] = await Promise.all([
+        const [health, serviceList] = await Promise.all([
           api('/health').catch(() => null),
           api('/services').catch(() => []),
-          api('/providers').catch(() => []),
         ])
         if (!active) return
         setDbStatus(health?.database === 'UP' ? 'connected' : 'offline')
         setServices(Array.isArray(serviceList) ? serviceList : [])
-        setProviders(Array.isArray(providerList) ? providerList : [])
       } catch {
         if (active) setDbStatus('offline')
       }
@@ -390,102 +387,55 @@ function App() {
     setAuthMode(mode)
   }
 
-  function renderLanding() {
-    return (
-      <>
-        <section className="landing-hero">
-          <div className="hero-copy">
-            <div className="eyebrow-pill">Sri Lanka's trusted home services</div>
-            <h1>Find the right expert for every job.</h1>
-            <p>Request a service, compare verified professionals, book securely, and manage the entire project in one place.</p>
-            <div className="hero-actions">
-              <button type="button" className="primary-button" onClick={() => openAuth('register')}>Get started</button>
-              <a className="secondary-button" href="#services">Explore services</a>
-            </div>
-            <div className="trust-row">
-              <span>✓ Admin-verified providers</span>
-              <span>✓ Secure payments</span>
-              <span>✓ Customer reviews</span>
-            </div>
-          </div>
-          <div className="hero-visual" aria-label="Home service illustration">
-            <div className="hero-orbit orbit-one"></div>
-            <div className="hero-orbit orbit-two"></div>
-            <div className="hero-badge badge-top"><strong>4.8</strong><span>Top-rated service</span></div>
-            <div className="hero-house">
-              <div className="house-roof"></div>
-              <div className="house-body">
-                <div className="house-window"></div>
-                <div className="house-door"></div>
-              </div>
-            </div>
-            <div className="hero-badge badge-bottom"><strong>15 min</strong><span>Average response</span></div>
-          </div>
-        </section>
+  useEffect(() => {
+    const frame = homepageFrameRef.current
+    if (session?.user || !frame) return undefined
 
-        <section className="landing-services" id="services">
-          <div className="section-heading">
-            <div><span className="section-kicker">Popular categories</span><h2>What do you need fixed?</h2></div>
-            <button type="button" className="link-button" onClick={() => openAuth('register')}>View all</button>
-          </div>
-          <div className="service-grid">
-            {(services.length ? services : serviceIcons.map((name, index) => ({ id: `fallback-${index}`, name })).slice(0, 5)).map((service, index) => (
-              <button type="button" className="service-card" key={service.id} onClick={() => openAuth('register')}>
-                <span className={`service-icon tone-${index % 5}`}>{['⚡', '🔧', '❄', '✦', '▣'][index % 5]}</span>
-                <strong>{service.name}</strong>
-                <span>View professionals →</span>
-              </button>
-            ))}
-          </div>
-        </section>
+    let observer
+    let frameDocument
+    let handleFrameAction
+    const connectFrame = () => {
+      frameDocument = frame.contentDocument
+      if (!frameDocument) return
 
-        <section className="how-section" id="how">
-          <div className="section-heading">
-            <div><span className="section-kicker">How it works</span><h2>From request to review</h2></div>
-          </div>
-          <div className="steps-grid">
-            {[
-              ['01', 'Describe the job', 'Add the service, location, timing, and details.'],
-              ['02', 'Compare quotations', 'Review transparent prices and provider scope.'],
-              ['03', 'Track the booking', 'Follow progress until the work is complete.'],
-              ['04', 'Pay and review', 'Complete payment and share honest feedback.'],
-            ].map(([number, title, text]) => (
-              <article className="step-card" key={number}>
-                <span>{number}</span><h3>{title}</h3><p>{text}</p>
-              </article>
-            ))}
-          </div>
-        </section>
+      const syncHeight = () => {
+        const documentHeight = Math.max(
+          frameDocument.documentElement?.scrollHeight || 0,
+          frameDocument.body?.scrollHeight || 0,
+        )
+        if (documentHeight) setHomepageFrameHeight(documentHeight)
+      }
+      syncHeight()
+      if (window.ResizeObserver) {
+        observer = new ResizeObserver(syncHeight)
+        observer.observe(frameDocument.documentElement)
+      }
 
-        <section className="providers-section" id="providers">
-          <div className="section-heading">
-            <div><span className="section-kicker">Featured professionals</span><h2>Highly rated near you</h2></div>
-          </div>
-          <div className="provider-grid">
-            {(providers.length ? providers : [
-              { id: '1', businessName: 'Nimal Perera', description: 'Plumbing specialist', indicativePriceFromLkr: 1500, ratingAverage: 4.9 },
-              { id: '2', businessName: 'Sajith Fernando', description: 'Electrical technician', indicativePriceFromLkr: 2200, ratingAverage: 4.8 },
-              { id: '3', businessName: 'Pradeep Silva', description: 'AC installation', indicativePriceFromLkr: 3100, ratingAverage: 4.7 },
-            ]).slice(0, 3).map((provider, index) => (
-              <article className="provider-card" key={provider.id}>
-                <div className={`provider-avatar tone-${index % 5}`}>{provider.businessName?.slice(0, 2).toUpperCase() || 'HF'}</div>
-                <div className="provider-info">
-                  <span className="verified-label">Verified</span>
-                  <h3>{provider.businessName}</h3>
-                  <p>{provider.description || 'Home service professional'}</p>
-                </div>
-                <div className="provider-meta">
-                  <strong>{provider.indicativePriceFromLkr != null ? formatMoney(provider.indicativePriceFromLkr) : 'Quote on request'}</strong>
-                  <span>★ {Number(provider.ratingAverage || 0).toFixed(1)}</span>
-                </div>
-                <button type="button" className="secondary-button" onClick={() => openAuth('register')}>View profile</button>
-              </article>
-            ))}
-          </div>
-        </section>
-      </>
-    )
-  }
+      handleFrameAction = (event) => {
+        const button = event.target.closest?.('button')
+        if (!button) return
+        const label = button.textContent.trim().toLowerCase()
+        if (/\b(log in|sign in)\b/.test(label)) {
+          event.preventDefault()
+          event.stopPropagation()
+          openAuth('login')
+        } else if (/\b(sign up|get started|create account|join homefix|join as a provider|view profile|professional profile)\b/.test(label)) {
+          event.preventDefault()
+          event.stopPropagation()
+          openAuth('register')
+        }
+      }
+      frameDocument.addEventListener('click', handleFrameAction, true)
+    }
+
+    frame.addEventListener('load', connectFrame)
+    if (frame.contentDocument?.readyState === 'complete') connectFrame()
+    return () => {
+      frame.removeEventListener('load', connectFrame)
+      observer?.disconnect()
+      if (frameDocument && handleFrameAction) frameDocument.removeEventListener('click', handleFrameAction, true)
+    }
+  }, [session?.user])
 
   function renderOverview() {
     const customerRequests = requests.length
@@ -736,15 +686,12 @@ function App() {
   return (
     <div className={session?.user ? 'site-root signed-in' : 'site-root'}>
       {session?.user ? renderApp() : (
-        <>
-          <header className="public-header">
-            <button type="button" className="brand-button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}><span className="brand-mark">H</span><span>HomeFix</span></button>
-            <nav className="public-nav" aria-label="Public navigation"><a href="#services">Services</a><a href="#providers">Providers</a><a href="#how">How it works</a></nav>
-            <div className="public-actions"><button type="button" className="ghost-button" onClick={() => openAuth('login')}>Log in</button><button type="button" className="primary-button" onClick={() => openAuth('register')}>Get started</button></div>
-          </header>
-          <main>{renderLanding()}</main>
-          <footer className="public-footer"><div className="brand-button"><span className="brand-mark">H</span><span>HomeFix</span></div><p>Trusted home services across Sri Lanka.</p><div><a href="#services">Services</a><a href="#providers">Providers</a><button type="button" onClick={() => openAuth('login')}>Sign in</button></div></footer>
-        </>
+        <iframe
+          ref={homepageFrameRef}
+          title="HomeFix homepage"
+          src="/HomeFix%20Homepage.html"
+          style={{ display: 'block', width: '100%', height: `${homepageFrameHeight}px`, border: 0 }}
+        />
       )}
 
       {quoteModal ? (
@@ -765,9 +712,9 @@ function App() {
       ) : null}
 
       {authMode ? (
-        <div className="modal-backdrop" role="dialog" aria-modal="true">
-          <div className="modal-card auth-card">
-            <div className="modal-heading"><div><span className="section-kicker">{authMode === 'login' ? 'Welcome back' : 'Join HomeFix'}</span><h2>{authMode === 'login' ? 'Sign in to your account' : 'Create your account'}</h2></div><button type="button" className="close-button" onClick={() => setAuthMode(null)}>×</button></div>
+        <div className="modal-backdrop auth-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+          <div className={`modal-card auth-card auth-card-${authMode}`}>
+            <div className="modal-heading"><div><span className="section-kicker">{authMode === 'login' ? 'Welcome back' : 'Join HomeFix'}</span><h2 id="auth-title">{authMode === 'login' ? 'Sign in to your account' : 'Create your account'}</h2></div><button type="button" className="close-button" aria-label="Close" onClick={() => setAuthMode(null)}>×</button></div>
             <form className="auth-form" onSubmit={handleAuth}>
               {authMode === 'register' ? <>
                 <label><span>Account type</span><select value={authForm.role} onChange={(e) => setAuthForm({ ...authForm, role: e.target.value })}><option value="CUSTOMER">Customer</option><option value="PROVIDER">Service Provider</option></select></label>
