@@ -3,17 +3,27 @@ import ServiceCategory from '../models/ServiceCategory.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 
 export const createServiceRequest = asyncHandler(async (req, res) => {
-  const { serviceCategory, description, address, district, city, preferredDateTime, contactPreference, imageUrls, location } = req.body
+  const {
+    serviceCategory,
+    description,
+    address,
+    district,
+    city,
+    preferredDateTime,
+    contactPreference,
+    imageUrls,
+    location,
+  } = req.body
 
   if (!serviceCategory || !description) {
     res.status(400)
     throw new Error('Service category and description are required.')
   }
 
-  const categoryExists = await ServiceCategory.findById(serviceCategory)
+  const categoryExists = await ServiceCategory.findOne({ _id: serviceCategory, isActive: true })
   if (!categoryExists) {
     res.status(400)
-    throw new Error('Selected service category is invalid.')
+    throw new Error('Selected service category is invalid or inactive.')
   }
 
   const request = await ServiceRequest.create({
@@ -26,7 +36,7 @@ export const createServiceRequest = asyncHandler(async (req, res) => {
     preferredDateTime: preferredDateTime ? new Date(preferredDateTime) : undefined,
     contactPreference: contactPreference || 'phone',
     imageUrls: imageUrls || [],
-    location: location || { type: 'Point', coordinates: [0, 0] },
+    ...(location === undefined ? {} : { location }),
     status: 'open',
   })
 
@@ -77,10 +87,37 @@ export const updateServiceRequest = asyncHandler(async (req, res) => {
     throw new Error('This request can no longer be edited.')
   }
 
-  Object.assign(request, {
-    ...req.body,
-    preferredDateTime: req.body.preferredDateTime ? new Date(req.body.preferredDateTime) : request.preferredDateTime,
-  })
+  const {
+    serviceCategory,
+    description,
+    address,
+    district,
+    city,
+    preferredDateTime,
+    contactPreference,
+    imageUrls,
+    location,
+  } = req.body
+
+  if (serviceCategory !== undefined) {
+    const categoryExists = await ServiceCategory.findOne({ _id: serviceCategory, isActive: true })
+    if (!categoryExists) {
+      res.status(400)
+      throw new Error('Selected service category is invalid or inactive.')
+    }
+    request.serviceCategory = serviceCategory
+  }
+
+  if (description !== undefined) request.description = description
+  if (address !== undefined) request.address = address
+  if (district !== undefined) request.district = district
+  if (city !== undefined) request.city = city
+  if (preferredDateTime !== undefined) {
+    request.preferredDateTime = preferredDateTime ? new Date(preferredDateTime) : undefined
+  }
+  if (contactPreference !== undefined) request.contactPreference = contactPreference
+  if (imageUrls !== undefined) request.imageUrls = imageUrls
+  if (location !== undefined) request.location = location
 
   await request.save()
   res.json({ request })

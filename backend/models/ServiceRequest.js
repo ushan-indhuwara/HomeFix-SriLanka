@@ -1,5 +1,28 @@
 import mongoose from 'mongoose'
 
+const locationSchema = new mongoose.Schema(
+  {
+    type: { type: String, enum: ['Point'], required: true },
+    coordinates: {
+      type: [Number],
+      required: true,
+      default: undefined,
+      validate: {
+        validator: (coordinates) =>
+          Array.isArray(coordinates) &&
+          coordinates.length === 2 &&
+          coordinates.every(Number.isFinite) &&
+          coordinates[0] >= -180 &&
+          coordinates[0] <= 180 &&
+          coordinates[1] >= -90 &&
+          coordinates[1] <= 90,
+        message: 'Location coordinates must be valid [longitude, latitude] values.',
+      },
+    },
+  },
+  { _id: false },
+)
+
 const serviceRequestSchema = new mongoose.Schema(
   {
     customer: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -12,17 +35,7 @@ const serviceRequestSchema = new mongoose.Schema(
     address: { type: String, default: '' },
     district: { type: String, default: '' },
     city: { type: String, default: '' },
-    location: {
-      type: {
-        type: String,
-        enum: ['Point'],
-        default: 'Point',
-      },
-      coordinates: {
-        type: [Number],
-        default: [0, 0],
-      },
-    },
+    location: { type: locationSchema, default: undefined },
     preferredDateTime: { type: Date },
     contactPreference: { type: String, default: 'phone' },
     imageUrls: [{ type: String }],

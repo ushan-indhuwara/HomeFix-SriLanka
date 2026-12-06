@@ -41,7 +41,6 @@ const bookingSchema = new mongoose.Schema(
 
 bookingSchema.index({ customer: 1, createdAt: -1 })
 bookingSchema.index({ provider: 1, createdAt: -1 })
-bookingSchema.index({ serviceRequest: 1 })
 
 const Booking = mongoose.model('Booking', bookingSchema)
 

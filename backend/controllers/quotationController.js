@@ -6,7 +6,13 @@ import { asyncHandler } from '../utils/asyncHandler.js'
 export const createQuotation = asyncHandler(async (req, res) => {
   const { serviceRequest, proposedPrice, workScope, availableDateTime, notes, expiryDate } = req.body
 
-  if (!serviceRequest || !proposedPrice || !workScope) {
+  if (
+    !serviceRequest ||
+    proposedPrice === undefined ||
+    proposedPrice === null ||
+    proposedPrice === '' ||
+    !workScope
+  ) {
     res.status(400)
     throw new Error('Service request, price, and work scope are required.')
   }
@@ -74,8 +80,10 @@ export const getQuotationById = asyncHandler(async (req, res) => {
     throw new Error('Quotation not found.')
   }
 
-  if (req.user.role !== 'administrator' && quotation.provider.toString() !== req.user._id.toString()) {
-    const request = await ServiceRequest.findById(quotation.serviceRequest)
+  const isProviderOwner = quotation.provider?._id?.toString() === req.user._id.toString()
+  if (req.user.role !== 'administrator' && !isProviderOwner) {
+    const serviceRequestId = quotation.serviceRequest?._id ?? quotation.serviceRequest
+    const request = serviceRequestId ? await ServiceRequest.findById(serviceRequestId) : null
     if (!request || request.customer.toString() !== req.user._id.toString()) {
       res.status(403)
       throw new Error('You do not have access to this quotation.')
@@ -96,6 +104,11 @@ export const updateQuotation = asyncHandler(async (req, res) => {
   if (quotation.provider.toString() !== req.user._id.toString()) {
     res.status(403)
     throw new Error('Only the quotation owner can update it.')
+  }
+
+  if (!['submitted', 'revised'].includes(quotation.status)) {
+    res.status(400)
+    throw new Error('This quotation can no longer be updated.')
   }
 
   if (req.body.proposedPrice !== undefined) quotation.proposedPrice = req.body.proposedPrice
@@ -122,6 +135,11 @@ export const withdrawQuotation = asyncHandler(async (req, res) => {
   if (quotation.provider.toString() !== req.user._id.toString()) {
     res.status(403)
     throw new Error('Only the quotation owner can withdraw it.')
+  }
+
+  if (!['submitted', 'revised'].includes(quotation.status)) {
+    res.status(400)
+    throw new Error('This quotation can no longer be withdrawn.')
   }
 
   quotation.status = 'withdrawn'
