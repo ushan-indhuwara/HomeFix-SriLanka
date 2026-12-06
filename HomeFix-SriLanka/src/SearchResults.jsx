@@ -8,6 +8,7 @@ const reviewCount = (value) => Number.isFinite(Number(value)) ? Number(value) : 
 
 function SearchResults({ services, initialProfessionals, searchParams, onSearch, onViewProfile }) {
   const [categoryId, setCategoryId] = useState(searchParams.get('categoryId') || '')
+  const [query, setQuery] = useState(searchParams.get('q') || '')
   const [area, setArea] = useState(searchParams.get('area') || '')
   const [minRating, setMinRating] = useState(searchParams.get('minRating') || '')
   const [availability, setAvailability] = useState(searchParams.get('availability') || '')
@@ -20,6 +21,7 @@ function SearchResults({ services, initialProfessionals, searchParams, onSearch,
   useEffect(() => {
     const params = new URLSearchParams(searchParams)
     setCategoryId(params.get('categoryId') || '')
+    setQuery(params.get('q') || '')
     setArea(params.get('area') || '')
     setMinRating(params.get('minRating') || '')
     setAvailability(params.get('availability') || '')
@@ -78,14 +80,16 @@ function SearchResults({ services, initialProfessionals, searchParams, onSearch,
       const price = numericPrice(provider)
       const days = String(provider.availabilityNote || '').toLowerCase()
       const available = !availability || (availability === 'today' ? days.includes(today) : Boolean(days))
-      return available && (!minRating || rating >= Number(minRating)) && (price === Infinity || price <= priceLimit)
+      const needle = query.trim().toLowerCase()
+      const searchable = `${provider.name || ''} ${provider.role || ''} ${provider.description || ''} ${provider.area || ''}`.toLowerCase()
+      return (!needle || searchable.includes(needle)) && available && (!minRating || rating >= Number(minRating)) && (price === Infinity || price <= priceLimit)
     })
     return rows.sort((a, b) => {
       if (sort === 'price') return numericPrice(a) - numericPrice(b)
       if (sort === 'experience') return (b.yearsExperience || 0) - (a.yearsExperience || 0)
       return Number(b.rating || 0) - Number(a.rating || 0)
     })
-  }, [providers, minRating, priceLimit, sort, availability])
+  }, [providers, query, minRating, priceLimit, sort, availability])
 
   const pageSize = 5
   const pageCount = Math.max(1, Math.ceil(filteredProviders.length / pageSize))
@@ -96,6 +100,7 @@ function SearchResults({ services, initialProfessionals, searchParams, onSearch,
     event.preventDefault()
     const params = new URLSearchParams()
     if (categoryId) params.set('categoryId', categoryId)
+    if (query.trim()) params.set('q', query.trim())
     if (area.trim()) params.set('area', area.trim())
     if (minRating) params.set('minRating', minRating)
     if (availability) params.set('availability', availability)
@@ -105,6 +110,7 @@ function SearchResults({ services, initialProfessionals, searchParams, onSearch,
 
   function clearFilters() {
     setCategoryId('')
+    setQuery('')
     setArea('')
     setMinRating('')
     setAvailability('')
@@ -118,6 +124,7 @@ function SearchResults({ services, initialProfessionals, searchParams, onSearch,
       <div className="results-search-band">
         <form className="results-search-form" onSubmit={applySearch}>
           <label className="results-search-field">{icon('8a1ed')}<select aria-label="Service category" value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setPage(1) }}><option value="">All services</option>{services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}</select>{icon('4fbca', 'results-chevron')}</label>
+          <label className="results-search-field">{icon('8a1ed')}<input type="search" aria-label="Search service or provider name" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Service or provider name" /></label>
           <label className="results-search-field">{icon('ddfe2')}<input aria-label="Area" value={area} onChange={(event) => setArea(event.target.value)} placeholder="Area or city, e.g. Colombo 05" /></label>
           <button className="button results-submit" type="submit">{icon('8a1ed')} Search</button>
         </form>

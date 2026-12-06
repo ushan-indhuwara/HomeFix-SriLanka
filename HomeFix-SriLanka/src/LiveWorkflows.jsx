@@ -456,19 +456,23 @@ export function LiveBookingsPage({ role, onNavigate, search = '' }) {
     </>}
   </>
 }
-export function LiveProviderJobsPage({ onNavigate }) {
+export function LiveProviderJobsPage({ onNavigate, search = '' }) {
   const [requests, setRequests] = useState([])
+  const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  useEffect(() => { setQuery(new URLSearchParams(search).get('q') || '') }, [search])
   useEffect(() => {
     let active = true
     api('/provider/requests').then((items) => { if (active) setRequests(Array.isArray(items) ? items : []) }).catch((requestError) => { if (active) setError(requestError.message) }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [])
+  const visibleRequests = requests.filter((request) => !query.trim() || `${requestTitle(request)} ${request.description || ''} ${request.area || ''}`.toLowerCase().includes(query.trim().toLowerCase()))
   return <>
     <PageTitle eyebrow="PROVIDER WORKSPACE" title="Nearby job requests" text="Open requests that match your verified services and service areas." />
     <ErrorNotice>{error}</ErrorNotice>
-    {loading ? <LoadingNotice /> : requests.length === 0 ? <section className="ws-card ws-live-empty"><h2>No matching requests</h2><p>New customer requests will appear here when they match your profile.</p></section> : <div className="ws-live-list">{requests.map((request) => <article className="ws-card ws-live-quote" key={request.id}><div className="ws-live-quote-head"><div><span className="ws-eyebrow">{request.area}</span><h2>{requestTitle(request)}</h2></div><span className="ws-pill blue">{statusLabel(request.status)}</span></div><p>{request.description}</p><div className="ws-live-meta"><span>Requested visit <b>{dateLabel(request.preferredDateTime)}</b></span><span>Area <b>{request.area}</b></span></div><Button onClick={() => onNavigate(`/provider/request-details?requestId=${encodeURIComponent(request.id)}`)}>Review request and quote</Button></article>)}</div>}
+    {!loading&&requests.length>0&&<div className="ws-filterbar"><span className="ws-pill blue">{visibleRequests.length} matching {visibleRequests.length===1?'request':'requests'}</span><input value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="Search service or area" aria-label="Search job requests by service or area"/></div>}
+    {loading ? <LoadingNotice /> : requests.length === 0 ? <section className="ws-card ws-live-empty"><h2>No matching requests</h2><p>New customer requests will appear here when they match your profile.</p></section> : visibleRequests.length===0 ? <section className="ws-card ws-live-empty"><h2>No requests match “{query}”</h2><p>Try another service name or area.</p><Button secondary onClick={()=>setQuery('')}>Clear search</Button></section> : <div className="ws-live-list">{visibleRequests.map((request) => <article className="ws-card ws-live-quote" key={request.id}><div className="ws-live-quote-head"><div><span className="ws-eyebrow">{request.area}</span><h2>{requestTitle(request)}</h2></div><span className="ws-pill blue">{statusLabel(request.status)}</span></div><p>{request.description}</p><div className="ws-live-meta"><span>Requested visit <b>{dateLabel(request.preferredDateTime)}</b></span><span>Area <b>{request.area}</b></span></div><Button onClick={() => onNavigate(`/provider/request-details?requestId=${encodeURIComponent(request.id)}`)}>Review request and quote</Button></article>)}</div>}
   </>
 }
 

@@ -98,10 +98,17 @@ function App() {
 
   useEffect(() => {
     const role = session?.user?.role
-    if (!role) return
     const routeRole = publicPath.startsWith('/customer/') ? 'CUSTOMER'
       : publicPath.startsWith('/provider/') ? 'PROVIDER'
         : publicPath.startsWith('/admin/') ? 'ADMIN' : null
+    if (!role) {
+      if (routeRole) {
+        window.history.replaceState({}, '', '/login')
+        setPublicPath('/login')
+        setPublicSearch('')
+      }
+      return
+    }
     const needsDashboard = publicAuthRoutes.includes(publicPath) || (routeRole && routeRole !== role)
     if (!needsDashboard) return
     const destination = dashboardPathForRole(role)
@@ -258,14 +265,6 @@ function App() {
     loadPublicData()
     return () => { active = false }
   }, [])
-
-  useEffect(() => {
-    if (!session?.user) return undefined
-    const loadTimer = window.setTimeout(() => {
-      refreshAccountData(session.user)
-    }, 0)
-    return () => window.clearTimeout(loadTimer)
-  }, [session?.accessToken, session?.user])
 
   async function handleAuth(event) {
     event.preventDefault()
@@ -927,6 +926,7 @@ function App() {
               session={session}
               onBack={() => navigatePublic('/search')}
               onLogin={() => navigatePublic('/login')}
+              onNavigate={navigatePublic}
             /></PublicSiteFrame>
           : <div className="public-route-loading" role="status">Loading provider profile…</div>
         : null
