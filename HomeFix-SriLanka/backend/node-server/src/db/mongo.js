@@ -30,6 +30,7 @@ export async function connectDatabase(uri, dbName) {
     favourites: db.collection('customer_favourites'),
     notifications: db.collection('user_notifications'),
     uploads: db.collection('uploads'),
+    payments: db.collection('payments'),
   };
 
   await Promise.all([
@@ -45,6 +46,9 @@ export async function connectDatabase(uri, dbName) {
     collections.messages.createIndex({ bookingId: 1, createdAt: -1 }),
     collections.notifications.createIndex({ userId: 1, createdAt: -1 }),
     collections.uploads.createIndex({ ownerUserId: 1, createdAt: -1 }),
+    collections.payments.createIndex({ bookingId: 1 }, { unique: true }),
+    collections.payments.createIndex({ customerId: 1, createdAt: -1 }),
+    collections.payments.createIndex({ providerId: 1, createdAt: -1 }),
   ]);
 
   return {

@@ -40,6 +40,7 @@ export function loadConfig(env = process.env) {
     jwtTtlSeconds,
     frontendOrigin: env.HOMEFIX_FRONTEND_ORIGIN || 'http://localhost:5173',
     exposeDevResetToken: String(env.HOMEFIX_EXPOSE_DEV_RESET_TOKEN || '').toLowerCase() === 'true',
+    paymentProvider: String(env.HOMEFIX_PAYMENT_PROVIDER || 'SIMULATED').trim().toUpperCase() || 'SIMULATED',
     adminBootstrap: adminEmail && adminPassword ? { email: adminEmail, password: adminPassword } : null,
   };
 }

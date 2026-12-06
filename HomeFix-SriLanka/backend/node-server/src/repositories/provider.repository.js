@@ -75,8 +75,8 @@ export function createProviderRepository(providers) {
     replaceById(id, doc) {
       return providers.replaceOne({ _id: id }, doc);
     },
-    listPendingForAdmin() {
-      return providers.find({ verificationStatus: { $ne: 'APPROVED' } }).sort({ createdAt: -1 }).toArray();
+    searchForAdmin(filter) {
+      return providers.find(filter).sort({ createdAt: -1 }).limit(100).toArray();
     },
     updateVerification(id, patch) {
       const _id = idOf(id);
@@ -90,6 +90,9 @@ export function createProviderRepository(providers) {
     },
     countAll() {
       return providers.countDocuments();
+    },
+    countPendingVerifications() {
+      return providers.countDocuments({ verificationStatus: 'PENDING' });
     },
   };
 }

@@ -10,9 +10,8 @@ export function createAuditRepository(audit) {
         occurredAt: new Date(),
       });
     },
-    listRecent(action) {
-      const filter = action ? { action: String(action) } : {};
-      return audit.find(filter).sort({ occurredAt: -1 }).limit(200).toArray();
+    searchForAdmin(filter) {
+      return audit.find(filter).sort({ occurredAt: -1 }).limit(100).toArray();
     },
   };
 }

@@ -178,5 +178,18 @@ export function createRequestRepository(requests) {
     countBooked() {
       return requests.countDocuments({ booking: { $ne: null } });
     },
+    countCompletedBookings() {
+      return requests.countDocuments({ 'booking.status': 'COMPLETED' });
+    },
+    searchForAdmin(filter) {
+      return requests.find(filter).sort({ createdAt: -1 }).limit(100).toArray();
+    },
+    searchBookingsForAdmin(filter) {
+      return requests
+        .find({ booking: { $ne: null }, ...filter })
+        .sort({ 'booking.createdAt': -1 })
+        .limit(100)
+        .toArray();
+    },
   };
 }

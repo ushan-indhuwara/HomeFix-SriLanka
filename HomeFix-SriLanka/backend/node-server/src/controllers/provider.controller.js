@@ -22,9 +22,9 @@ export function createProviderController({ providerService }) {
       const updated = await providerService.updateProfile(req.user._id, req.body);
       return ok(res, 'Provider profile updated', updated);
     },
-    async listPendingForAdmin(_req, res) {
-      const list = await providerService.listPendingForAdmin();
-      return ok(res, 'Provider applications', list);
+    async listForAdmin(req, res) {
+      const list = await providerService.listForAdmin(req.query);
+      return ok(res, 'Providers', list);
     },
     async verify(req, res) {
       const updated = await providerService.verifyProvider(req.user._id, req.params.id, req.body);

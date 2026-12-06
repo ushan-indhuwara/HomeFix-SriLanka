@@ -12,6 +12,7 @@ export function createApiRouter({
   messageController,
   notificationController,
   uploadController,
+  paymentController,
   uploadMiddleware,
   locationController,
   authMiddleware,
@@ -45,7 +46,7 @@ export function createApiRouter({
   router.post('/providers/profile', authenticate, requireRoles('PROVIDER'), providerController.createProfile);
   router.put('/providers/profile', authenticate, requireRoles('PROVIDER'), providerController.updateProfile);
   router.get('/providers/:id', maybeAuth, providerController.getById);
-  router.get('/admin/providers', authenticate, requireRoles('ADMIN'), providerController.listPendingForAdmin);
+  router.get('/admin/providers', authenticate, requireRoles('ADMIN'), providerController.listForAdmin);
   router.put('/admin/providers/:id/verification', authenticate, requireRoles('ADMIN'), providerController.verify);
 
   router.get('/favourites', authenticate, requireRoles('CUSTOMER'), favouriteController.listMine);
@@ -72,6 +73,12 @@ export function createApiRouter({
   router.get('/bookings/:id/messages', authenticate, requireRoles('CUSTOMER', 'PROVIDER'), messageController.list);
   router.post('/bookings/:id/messages', authenticate, requireRoles('CUSTOMER', 'PROVIDER'), messageController.send);
   router.patch('/bookings/:id/status', authenticate, requireRoles('CUSTOMER', 'PROVIDER'), marketplaceController.updateBookingStatus);
+  router.get('/payments/mine', authenticate, requireRoles('CUSTOMER', 'PROVIDER'), paymentController.listMine);
+  router.get('/payments/:id/receipt', authenticate, requireRoles('CUSTOMER', 'PROVIDER'), paymentController.getReceipt);
+  router.get('/payments/bookings/:bookingId', authenticate, requireRoles('CUSTOMER', 'PROVIDER'), paymentController.getForBooking);
+  router.post('/payments/bookings/:bookingId/checkout', authenticate, requireRoles('CUSTOMER'), paymentController.createCheckout);
+  router.post('/payments/bookings/:bookingId/confirm', authenticate, requireRoles('CUSTOMER'), paymentController.confirm);
+  router.post('/payments/bookings/:bookingId/refund', authenticate, requireRoles('CUSTOMER', 'ADMIN'), paymentController.refund);
   router.post('/reviews', authenticate, requireRoles('CUSTOMER'), marketplaceController.createReview);
   router.get('/providers/:providerId/reviews', marketplaceController.listProviderReviews);
 
@@ -101,6 +108,8 @@ export function createApiRouter({
   router.get('/admin/profile/:adminId', authenticate, requireRoles('ADMIN'), adminProfileController.getByAdminId);
   router.get('/admin/complaints', authenticate, requireRoles('ADMIN'), adminController.listComplaints);
   router.put('/admin/complaints/:id', authenticate, requireRoles('ADMIN'), adminController.updateComplaint);
+  router.get('/admin/requests', authenticate, requireRoles('ADMIN'), adminController.listRequests);
+  router.get('/admin/bookings', authenticate, requireRoles('ADMIN'), adminController.listBookings);
   router.get('/admin/dashboard', authenticate, requireRoles('ADMIN'), adminController.getDashboard);
   router.get('/admin/users', authenticate, requireRoles('ADMIN'), adminController.listUsers);
   router.get('/admin/bookings', authenticate, requireRoles('ADMIN'), adminController.listBookings);
