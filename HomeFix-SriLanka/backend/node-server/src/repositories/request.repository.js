@@ -153,6 +153,9 @@ export function createRequestRepository(requests) {
         .sort({ 'booking.createdAt': -1 })
         .toArray();
     },
+    listAllBookings() {
+      return requests.find({ booking: { $ne: null } }).sort({ 'booking.createdAt': -1 }).toArray();
+    },
     findByBookingId(bookingId) {
       return requests.findOne({ 'booking.id': bookingId });
     },

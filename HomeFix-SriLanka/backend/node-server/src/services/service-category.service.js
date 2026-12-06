@@ -7,6 +7,10 @@ export function createServiceCategoryService({ serviceRepository, auditRepositor
     const list = await serviceRepository.listActive();
     return list.map(sid);
   }
+  async function listAll() {
+    const list = await serviceRepository.listAll();
+    return list.map(sid);
+  }
 
   async function create(actorId, body) {
     const doc = {
@@ -58,5 +62,5 @@ export function createServiceCategoryService({ serviceRepository, auditRepositor
     return sid(updated);
   }
 
-  return { listActive, create, update, setActive };
+  return { listActive, listAll, create, update, setActive };
 }

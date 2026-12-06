@@ -5,6 +5,9 @@ export function createServiceRepository(services) {
     listActive() {
       return services.find({ active: true }).sort({ sortOrder: 1, name: 1 }).toArray();
     },
+    listAll() {
+      return services.find({}).sort({ sortOrder: 1, name: 1 }).toArray();
+    },
     findActiveById(id) {
       const _id = idOf(id);
       if (!_id) return Promise.resolve(null);

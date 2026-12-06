@@ -34,6 +34,7 @@ export function createApiRouter({
 
   // Service categories
   router.get('/services', serviceCategoryController.listActive);
+  router.get('/admin/services', authenticate, requireRoles('ADMIN'), serviceCategoryController.listAll);
   router.post('/admin/services', authenticate, requireRoles('ADMIN'), serviceCategoryController.create);
   router.put('/admin/services/:id', authenticate, requireRoles('ADMIN'), serviceCategoryController.update);
   router.patch('/admin/services/:id/active', authenticate, requireRoles('ADMIN'), serviceCategoryController.setActive);
@@ -102,6 +103,7 @@ export function createApiRouter({
   router.put('/admin/complaints/:id', authenticate, requireRoles('ADMIN'), adminController.updateComplaint);
   router.get('/admin/dashboard', authenticate, requireRoles('ADMIN'), adminController.getDashboard);
   router.get('/admin/users', authenticate, requireRoles('ADMIN'), adminController.listUsers);
+  router.get('/admin/bookings', authenticate, requireRoles('ADMIN'), adminController.listBookings);
   router.patch('/admin/users/:id', authenticate, requireRoles('ADMIN'), adminController.updateUser);
   router.get('/admin/reviews', authenticate, requireRoles('ADMIN'), adminController.listReviews);
   router.patch('/admin/reviews/:id/visibility', authenticate, requireRoles('ADMIN'), adminController.setReviewVisibility);

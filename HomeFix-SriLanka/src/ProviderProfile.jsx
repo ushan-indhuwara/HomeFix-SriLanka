@@ -1,17 +1,36 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { api, jsonBody } from './api'
 import './ProviderProfile.css'
 
 const icon = (name, className = '') => <img className={`profile-icon ${className}`} src={`/figma-${name}.svg`} alt="" aria-hidden="true" />
+const minimumQuoteDate = (() => { const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1); return `${tomorrow.getFullYear()}-${String(tomorrow.getMonth()+1).padStart(2,'0')}-${String(tomorrow.getDate()).padStart(2,'0')}` })()
 
-function ProviderProfile({ provider, onBack, onLogin }) {
+function ProviderProfile({ provider, session, onBack, onLogin }) {
   const [requestOpen, setRequestOpen] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [request, setRequest] = useState({ service: provider.role, area: '', details: '', date: '' })
+  const [reviews, setReviews] = useState([])
+  const [reviewError, setReviewError] = useState('')
+  const [requestError, setRequestError] = useState('')
+  const [requestBusy, setRequestBusy] = useState(false)
 
-  function submitRequest(event) {
+  useEffect(() => {
+    let active = true
+    api(`/providers/${encodeURIComponent(provider.id)}/reviews`).then((rows) => { if (active) setReviews(Array.isArray(rows) ? rows : []) }).catch((error) => { if (active) setReviewError(error.message) })
+    return () => { active = false }
+  }, [provider.id])
+
+  async function submitRequest(event) {
     event.preventDefault()
-    setSubmitted(true)
-    setRequestOpen(false)
+    if (session?.user?.role !== 'CUSTOMER') { setRequestError('Sign in with a customer account to send this request.'); onLogin(); return }
+    const categoryId = provider.categoryIds?.[0]
+    if (!categoryId) { setRequestError('This provider has no available service category. Please use the main request form.'); return }
+    setRequestBusy(true); setRequestError('')
+    try {
+      const preferredDateTime = request.date ? `${request.date}T09:00:00` : ''
+      await api('/requests', { method: 'POST', body: jsonBody({ categoryId, description: `${request.service.trim()}\n\n${request.details.trim()}`, area: request.area.trim(), address: request.area.trim(), contactPreference: 'PHONE', preferredDateTime, photoUrls: [] }) })
+      setSubmitted(true); setRequestOpen(false)
+    } catch (error) { setRequestError(error.message) } finally { setRequestBusy(false) }
   }
 
   return (
@@ -31,13 +50,13 @@ function ProviderProfile({ provider, onBack, onLogin }) {
 
           <section className="profile-section-card"><div className="profile-section-heading"><div><h2>Services offered</h2><p>Tell the provider what you need when you request a quote.</p></div></div><div className="profile-services"><span>{provider.role}</span><span>Home maintenance</span><span>Inspection &amp; repair</span></div></section>
 
-          <section className="profile-section-card"><div className="profile-section-heading"><div><h2>Customer reviews</h2><p>Ratings from completed jobs on HomeFix.</p></div><strong className="profile-review-summary">{icon('ea607')} {Number(provider.rating || 0).toFixed(1)} <small>/ 5</small></strong></div><div className="profile-review"><div className="review-initial">S</div><div><strong>HomeFix customer</strong><span>{icon('ea607')} <b>5.0</b> · Recent job</span><p>Professional, punctual and easy to communicate with. The work was completed as agreed.</p></div></div><div className="profile-review"><div className="review-initial alt">M</div><div><strong>HomeFix customer</strong><span>{icon('ea607')} <b>4.8</b> · Recent job</span><p>Good service and a clear quotation. Would recommend for home repairs.</p></div></div></section>
+          <section className="profile-section-card"><div className="profile-section-heading"><div><h2>Customer reviews</h2><p>{reviewError || 'Ratings from completed jobs on HomeFix.'}</p></div><strong className="profile-review-summary">{icon('ea607')} {Number(provider.rating || 0).toFixed(1)} <small>/ 5</small></strong></div>{reviews.length ? reviews.map((review) => <div className="profile-review" key={review.id}><div className="review-initial">★</div><div><strong>HomeFix customer</strong><span>{icon('ea607')} <b>{Number(review.rating).toFixed(1)}</b> · {new Date(review.createdAt).toLocaleDateString()}</span><p>{review.comment || 'No written comment.'}</p></div></div>) : <p>No public reviews yet.</p>}</section>
         </main>
 
         <aside className="profile-sidebar"><section className="profile-section-card profile-contact-card"><h2>Request this provider</h2><p>Share a few details about the work and get a quote.</p><button className="button profile-quote-button" type="button" onClick={() => { setRequestOpen(true); setSubmitted(false) }}>Request a quote</button><div className="profile-side-note">{icon('a2b91')} <span>Verified by the HomeFix team</span></div><div className="profile-side-note">{icon('04631')} <span>Compare prices before you book</span></div></section><section className="profile-section-card"><h2>Service location</h2><div className="profile-location-art"><span>📍</span><strong>{provider.area || 'Sri Lanka'}</strong><small>Service area provided by the professional</small></div></section></aside>
       </div>
 
-      {requestOpen && <div className="profile-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setRequestOpen(false) }}><section className="profile-request-dialog" role="dialog" aria-modal="true" aria-labelledby="request-title"><div className="profile-dialog-heading"><div><span>GET A QUOTE</span><h2 id="request-title">Tell us about your job</h2></div><button type="button" aria-label="Close" onClick={() => setRequestOpen(false)}>×</button></div><form onSubmit={submitRequest} className="profile-request-form"><label>Service<input required value={request.service} onChange={(e) => setRequest({ ...request, service: e.target.value })} /></label><label>Area<input required placeholder="e.g. Colombo 05" value={request.area} onChange={(e) => setRequest({ ...request, area: e.target.value })} /></label><label>Preferred date<input type="date" value={request.date} onChange={(e) => setRequest({ ...request, date: e.target.value })} /></label><label>What needs to be done?<textarea required rows="4" placeholder="Describe the issue, size of the job, or anything the professional should know." value={request.details} onChange={(e) => setRequest({ ...request, details: e.target.value })} /></label><p>This request is saved in this demo. Sign in is needed before sending it.</p><button className="button profile-quote-button" type="submit">Continue</button></form></section></div>}
+      {requestOpen && <div className="profile-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setRequestOpen(false) }}><section className="profile-request-dialog" role="dialog" aria-modal="true" aria-labelledby="request-title"><div className="profile-dialog-heading"><div><span>GET A QUOTE</span><h2 id="request-title">Tell us about your job</h2></div><button type="button" aria-label="Close" onClick={() => setRequestOpen(false)}>×</button></div><form onSubmit={submitRequest} className="profile-request-form"><label>Service<input required value={request.service} onChange={(e) => setRequest({ ...request, service: e.target.value })} /></label><label>Area<input required placeholder="e.g. Colombo 05" value={request.area} onChange={(e) => setRequest({ ...request, area: e.target.value })} /></label><label>Preferred date<input type="date" required min={minimumQuoteDate} value={request.date} onChange={(e) => setRequest({ ...request, date: e.target.value })} /></label><label>What needs to be done?<textarea required rows="4" placeholder="Describe the issue, size of the job, or anything the professional should know." value={request.details} onChange={(e) => setRequest({ ...request, details: e.target.value })} /></label>{requestError && <p role="alert">{requestError}</p>}<button className="button profile-quote-button" type="submit" disabled={requestBusy}>{requestBusy?'Sending…':'Send service request'}</button></form></section></div>}
     </div>
   )
 }

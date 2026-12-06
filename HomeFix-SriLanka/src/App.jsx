@@ -7,12 +7,12 @@ import PublicAuthPage from './PublicAuthPage.jsx'
 import WorkspaceScreens from './WorkspaceScreens.jsx'
 
 const serviceCatalog = [
-  { id: 'electrical', name: 'Electrical', icon: 'b7e00', count: '120 providers' },
-  { id: 'plumbing', name: 'Plumbing', icon: 'd76e2', count: '96 providers' },
-  { id: 'ac-repair', name: 'AC install & repair', icon: '83f54', count: '74 providers' },
-  { id: 'cleaning', name: 'Cleaning', icon: 'ddb28', count: '88 providers' },
-  { id: 'carpentry', name: 'Carpentry', icon: 'c15c2', count: '61 providers' },
-  { id: 'painting', name: 'Painting', icon: 'b8149', count: '57 providers' },
+  { id: 'electrical', name: 'Electrical', icon: 'b7e00', count: 'Find a provider' },
+  { id: 'plumbing', name: 'Plumbing', icon: 'd76e2', count: 'Find a provider' },
+  { id: 'ac-repair', name: 'AC install & repair', icon: '83f54', count: 'Find a provider' },
+  { id: 'cleaning', name: 'Cleaning', icon: 'ddb28', count: 'Find a provider' },
+  { id: 'carpentry', name: 'Carpentry', icon: 'c15c2', count: 'Find a provider' },
+  { id: 'painting', name: 'Painting', icon: 'b8149', count: 'Find a provider' },
 ]
 
 const serviceIcons = ['b7e00', 'd76e2', '83f54', 'ddb28', 'c15c2', 'b8149']
@@ -22,12 +22,6 @@ const steps = [
   { title: 'Book & track', description: 'Select one quote, then follow status from Scheduled to Completed.', icon: '26b21' },
   { title: 'Review', description: 'After completion, rate the provider to help others decide.', icon: 'd7fbf' },
 ]
-const fallbackProfessionals = [
-  { id: 'sample-1', name: 'Nimal Perera Electricals', role: 'Electrical · Wiring · Repairs', price: 'Rs. 2,500', rating: '4.8', reviews: '120 reviews', area: 'Colombo, Kandy', initials: 'NP', tone: 'blue' },
-  { id: 'sample-2', name: 'Kasun Plumbing Services', role: 'Plumbing · Leak repair', price: 'Rs. 2,000', rating: '4.7', reviews: '94 reviews', area: 'Nugegoda, Maharagama', initials: 'KP', tone: 'purple' },
-  { id: 'sample-3', name: 'CoolAir Technicians', role: 'AC install & service', price: 'Rs. 3,500', rating: '4.6', reviews: '88 reviews', area: 'Colombo 05', initials: 'CA', tone: 'teal' },
-  { id: 'sample-4', name: 'Lanka Clean Pro', role: 'Home & office cleaning', price: 'Rs. 4,000', rating: '4.5', reviews: '152 reviews', area: 'Galle, Matara', initials: 'LC', tone: 'pink' },
-]
 const verificationPoints = [
   'Identity and experience evidence reviewed by an administrator',
   'Decision, reason, reviewer and time are kept in an audit log',
@@ -35,6 +29,7 @@ const verificationPoints = [
   'Reviews can only be written after a completed booking',
 ]
 const avatarTones = ['blue', 'purple', 'teal', 'pink']
+const workspaceHome = (role) => ({ ADMIN: '/admin/dashboard', PROVIDER: '/provider/dashboard', CUSTOMER: '/customer/dashboard' })[role] || '/'
 const icon = (name, className = '') => (
   <img className={`icon ${className}`} src={`/figma-${name}.svg`} alt="" aria-hidden="true" />
 )
@@ -67,7 +62,7 @@ function formatProvider(provider, index) {
 
 function App() {
   const [services, setServices] = useState(serviceCatalog)
-  const [professionals, setProfessionals] = useState(fallbackProfessionals)
+  const [professionals, setProfessionals] = useState([])
   const [selectedService, setSelectedService] = useState('')
   const [selectedLocation, setSelectedLocation] = useState('')
   const [session, setSession] = useState(() => readSession())
@@ -80,7 +75,7 @@ function App() {
   const [authLoading, setAuthLoading] = useState(false)
   const [currentLocation, setCurrentLocation] = useState(() => `${window.location.pathname}${window.location.search}`)
   const providerId = decodeURIComponent(currentLocation.split('?')[0].split('/')[2] || '')
-  const selectedProviderProfile = professionals.find((person) => String(person.id) === providerId) || fallbackProfessionals.find((person) => String(person.id) === providerId) || professionals[0]
+  const selectedProviderProfile = professionals.find((person) => String(person.id) === providerId) || null
 
   useEffect(() => {
     const syncLocation = () => setCurrentLocation(`${window.location.pathname}${window.location.search}`)
@@ -162,6 +157,7 @@ function App() {
   function handleLogout() {
     saveSession(null)
     setSession(null)
+    navigate('/')
   }
 
   function choosePopular(label) {
@@ -172,17 +168,41 @@ function App() {
 
   const routePath = currentLocation.split('?')[0].replace(/\/$/, '') || '/'
   const isAuthRoute = ['/login', '/register', '/register/provider', '/forgot-password', '/reset-password'].includes(routePath)
+  const isWorkspaceRoute = /^\/(customer|admin)\//.test(routePath) || /^\/provider\/(dashboard|jobs|quotations|bookings|messages|verification|profile|request-details|reviews|availability|job-status)$/.test(routePath)
+  const requiredRole = routePath.startsWith('/admin/') ? 'ADMIN' : routePath.startsWith('/provider/') ? 'PROVIDER' : 'CUSTOMER'
+  const sessionRole = session?.user?.role
+  const roleHome = workspaceHome(sessionRole)
+
   if (isAuthRoute) {
     return <PublicAuthPage
       route={routePath}
       search={currentLocation.includes('?') ? `?${currentLocation.split('?')[1]}` : ''}
       onNavigate={navigate}
-      onAuthenticated={(nextSession) => { saveSession(nextSession); setSession(nextSession); navigate('/') }}
+      onAuthenticated={(nextSession, remember = true) => {
+        saveSession(nextSession, remember)
+        setSession(nextSession)
+        navigate(workspaceHome(nextSession?.user?.role))
+      }}
     />
   }
 
-  if (/^\/(customer|admin)\//.test(routePath) || /^\/provider\/(dashboard|jobs|quotations|bookings|verification|profile|request-details|reviews|availability|job-status)$/.test(routePath)) {
-    return <WorkspaceScreens route={routePath} onNavigate={navigate} />
+  if (isWorkspaceRoute) {
+    if (!session?.accessToken || !sessionRole) {
+      return <PublicAuthPage
+        route="/login"
+        search=""
+        onNavigate={navigate}
+        onAuthenticated={(nextSession, remember = true) => {
+          saveSession(nextSession, remember)
+          setSession(nextSession)
+          navigate(nextSession?.user?.role === requiredRole ? routePath : nextSession?.user?.role ? roleHome : '/')
+        }}
+      />
+    }
+
+    if (sessionRole !== requiredRole) return <main className="ws-access-denied"><section className="ws-card"><span className="ws-eyebrow">ACCOUNT ACCESS</span><h1>This page belongs to another account type.</h1><p>Open the workspace for your signed-in account, or sign out to use a different account.</p><div className="ws-form-actions"><button className="ws-button secondary" type="button" onClick={handleLogout}>Log out</button><button className="ws-button" type="button" onClick={() => navigate(roleHome)}>Open my workspace</button></div></section></main>
+
+    return <WorkspaceScreens route={routePath} search={currentLocation.includes('?') ? `?${currentLocation.split('?')[1]}` : ''} user={session.user} onNavigate={navigate} onLogout={handleLogout} />
   }
 
   return (
@@ -211,15 +231,15 @@ function App() {
 
       <main>
         {routePath.startsWith('/provider/') && selectedProviderProfile ? (
-          <ProviderProfile provider={selectedProviderProfile} onBack={() => navigate('/search')} onLogin={() => openAuth('login')} />
+          <ProviderProfile provider={selectedProviderProfile} session={session} onBack={() => navigate('/search')} onLogin={() => openAuth('login')} />
         ) : currentLocation.startsWith('/search') ? (
           <SearchResults
             services={services}
-            fallbackProfessionals={fallbackProfessionals}
             initialProfessionals={professionals}
             searchParams={new URLSearchParams(currentLocation.split('?')[1] || '')}
             onSearch={(query) => navigate(`/search${query ? `?${query}` : ''}`)}
             onLogin={() => openAuth('login')}
+            session={session}
             onViewProfile={(provider) => {
               const profile = professionals.find((person) => String(person.id) === String(provider.id)) || provider
               setProfessionals((current) => current.some((person) => String(person.id) === String(profile.id)) ? current : [...current, profile])

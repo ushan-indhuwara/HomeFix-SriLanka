@@ -18,6 +18,10 @@ export function createAdminController({ adminService, complaintService }) {
       const list = await adminService.listUsers(req.query.search);
       return ok(res, 'Users', list);
     },
+    async listBookings(_req, res) {
+      const list = await adminService.listBookings();
+      return ok(res, 'Bookings', list);
+    },
     async updateUser(req, res) {
       const updated = await adminService.updateUser(req.user._id, req.params.id, req.body);
       return ok(res, 'User updated', updated);

@@ -6,7 +6,7 @@ const icon = (file, className = '') => <img className={`results-icon ${className
 const numericPrice = (provider) => Number(provider.priceValue ?? provider.priceFrom ?? String(provider.price || '').replace(/[^\d]/g, '')) || Infinity
 const reviewCount = (value) => Number.isFinite(Number(value)) ? Number(value) : Number.parseInt(value, 10) || 0
 
-function SearchResults({ services, fallbackProfessionals, initialProfessionals, searchParams, onSearch, onLogin, onViewProfile }) {
+function SearchResults({ services, initialProfessionals, searchParams, onSearch, onLogin, onViewProfile, session }) {
   const [categoryId, setCategoryId] = useState(searchParams.get('categoryId') || '')
   const [area, setArea] = useState(searchParams.get('area') || '')
   const [minRating, setMinRating] = useState(searchParams.get('minRating') || '')
@@ -17,7 +17,13 @@ function SearchResults({ services, fallbackProfessionals, initialProfessionals, 
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [page, setPage] = useState(1)
-  const [expandedProvider, setExpandedProvider] = useState(null)
+  const [favourites, setFavourites] = useState(new Set())
+  const [favouriteError, setFavouriteError] = useState('')
+
+  useEffect(() => {
+    if (session?.user?.role !== 'CUSTOMER') return
+    api('/favourites').then((rows) => setFavourites(new Set((Array.isArray(rows) ? rows : []).map((row) => String(row.id))))).catch(() => {})
+  }, [session?.accessToken, session?.user?.role])
 
   useEffect(() => {
     const params = new URLSearchParams()
@@ -53,13 +59,13 @@ function SearchResults({ services, fallbackProfessionals, initialProfessionals, 
         })
         .catch(() => {
           if (!active) return
-          setProviders(fallbackProfessionals)
-          setMessage('Showing sample professionals while live results are unavailable.')
+          setProviders([])
+          setMessage('Could not load live providers. Please check the connection and try again.')
         })
         .finally(() => { if (active) setLoading(false) })
     }, area.trim() ? 250 : 0)
     return () => { active = false; window.clearTimeout(timer) }
-  }, [categoryId, area, minRating, availability, fallbackProfessionals])
+  }, [categoryId, area, minRating, availability])
 
   const selectedService = services.find((service) => String(service.id) === String(categoryId))
   const serviceName = selectedService?.name || 'All services'
@@ -129,18 +135,17 @@ function SearchResults({ services, fallbackProfessionals, initialProfessionals, 
 
         <section className="results-content" aria-label="Provider search results">
           <div className="results-toolbar"><div><h2>{area.trim() ? `${serviceName} near ${area}` : `${serviceName} professionals`}</h2><p>{loading ? 'Searching verified providers…' : `${filteredProviders.length} verified ${filteredProviders.length === 1 ? 'professional' : 'professionals'} found`}</p></div><label className="sort-control"><span>Sort by</span><select value={sort} onChange={(event) => setSort(event.target.value)}><option value="rating">Top rated</option><option value="price">Price: low to high</option><option value="experience">Most experienced</option></select></label></div>
-          {message && <p className="results-status" role="status">{message}</p>}
+          {(message || favouriteError) && <p className="results-status" role="status">{favouriteError || message}</p>}
           <div className="results-workspace">
             <div className="provider-results-list">
-              {visibleProviders.map((provider, index) => (
+              {visibleProviders.map((provider) => (
                 <article className="result-provider-card" key={provider.id}>
                   <div className={`result-avatar ${provider.tone}`}>{provider.initials}</div>
                   <div className="result-provider-main">
                     <div className="result-provider-title"><div><h3>{provider.name}</h3><p>{provider.role}</p></div><span className="result-verified">{icon('e1dbb')} Verified</span></div>
                     <div className="result-meta"><span className="result-rating">{icon('ea607')} <strong>{Number(provider.rating || 0).toFixed(1)}</strong></span><span>{reviewCount(provider.reviews).toLocaleString()} reviews</span><i /><span>{provider.yearsExperience ? `${provider.yearsExperience} years’ experience` : 'Trusted local service'}</span></div>
                     <div className="result-provider-bottom"><span>{icon('ddfe2')} {provider.area}</span><strong className="result-price">{provider.price}</strong></div>
-                    {expandedProvider === provider.id && <p className="provider-description">{provider.description || 'This verified professional serves the listed areas. Contact them to discuss your service needs and request an itemised quotation.'}</p>}
-                    <div className="result-actions"><button className="button result-outline" type="button" onClick={() => onViewProfile(provider)}>{expandedProvider === provider.id ? 'View profile' : 'View profile'}</button><button className="button result-primary" type="button" onClick={onLogin}>Request a quote</button></div>
+                    <div className="result-actions"><button className="button result-outline" type="button" onClick={() => onViewProfile(provider)}>View profile</button><button className="button result-outline" type="button" onClick={async () => { if (session?.user?.role !== 'CUSTOMER') { onLogin(); return } const id=String(provider.id); const saved=favourites.has(id); try { setFavouriteError(''); await api(`/favourites/${encodeURIComponent(id)}`,{method:saved?'DELETE':'POST'}); setFavourites(current=>{const next=new Set(current);if(saved)next.delete(id);else next.add(id);return next}) } catch(error) { setFavouriteError(error.message) } }}>{favourites.has(String(provider.id))?'♥ Saved':'♡ Save'}</button><button className="button result-primary" type="button" onClick={onLogin}>Request a quote</button></div>
                   </div>
                 </article>
               ))}

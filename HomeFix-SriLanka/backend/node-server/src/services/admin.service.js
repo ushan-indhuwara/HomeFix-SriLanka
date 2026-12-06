@@ -26,6 +26,11 @@ export function createAdminService({
     return list.map(safeUser);
   }
 
+  async function listBookings() {
+    const list = await requestRepository.listAllBookings();
+    return list.map((request) => ({ ...sid(request.booking), requestId: String(request._id), description: request.description, area: request.area, preferredDateTime: request.preferredDateTime }));
+  }
+
   async function updateUser(actorId, id, body) {
     const patch = {};
     if ('active' in body) {
@@ -75,6 +80,7 @@ export function createAdminService({
   return {
     getDashboard,
     listUsers,
+    listBookings,
     updateUser,
     listReviews,
     setReviewVisibility,
