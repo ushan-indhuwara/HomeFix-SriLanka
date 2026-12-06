@@ -70,12 +70,27 @@ export default function LocationPicker({ value, district, city, onChange, onInva
     const map = mapRef.current
     if (!map) return undefined
 
+    let frame = 0
     const updateSize = () => {
-      setSize({ width: map.clientWidth, height: map.clientHeight })
+      const width = map.clientWidth
+      const height = map.clientHeight
+      setSize((current) => (
+        current.width === width && current.height === height
+          ? current
+          : { width, height }
+      ))
     }
-    const observer = new ResizeObserver(updateSize)
+    const scheduleUpdate = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(updateSize)
+    }
+    const observer = new ResizeObserver(scheduleUpdate)
     observer.observe(map)
-    return () => observer.disconnect()
+    scheduleUpdate()
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
   }, [])
 
   const centerPixel = project(activeView.center, activeView.zoom)

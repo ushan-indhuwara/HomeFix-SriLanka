@@ -196,10 +196,23 @@ export function createProviderService({
     const uid = String(userId);
     const old = await providerRepository.findByUserId(uid);
     if (!old) throw fail(404, 'Provider profile not found');
+    if (old.verificationStatus === 'PENDING') {
+      throw fail(409, 'Your provider application is under review. You can submit another application only if it is rejected.');
+    }
+    if (old.verificationStatus === 'CHANGES_REQUESTED') {
+      throw fail(409, 'Your provider application has a changes requested decision. A new submission is allowed only after rejection.');
+    }
 
     const updatedDoc = buildProviderInput(body, uid, old, locationService);
     await validateUploads(uid, updatedDoc);
-    updatedDoc.verificationStatus = old.verificationStatus === 'APPROVED' ? 'APPROVED' : 'PENDING';
+    if (old.verificationStatus === 'REJECTED') {
+      updatedDoc.verificationStatus = 'PENDING';
+      delete updatedDoc.verificationDecisionReason;
+      delete updatedDoc.verifiedAt;
+      delete updatedDoc.verifiedBy;
+    } else {
+      updatedDoc.verificationStatus = old.verificationStatus;
+    }
     updatedDoc.updatedAt = new Date();
 
     await providerRepository.replaceById(old._id, updatedDoc);
@@ -245,11 +258,15 @@ export function createProviderService({
     if (!updated) throw fail(404, 'Provider profile not found');
 
     await auditRepository.record(actorId, `PROVIDER_${status}`, 'PROVIDER', updated._id, reason);
+    const notificationCopy = status === 'APPROVED'
+      ? { title: 'Service provider profile approved', message: 'Your provider profile has been approved by HomeFix and is now visible to customers.' }
+      : status === 'REJECTED'
+        ? { title: 'Provider application rejected', message: 'Your provider application was rejected. Review the decision details in your profile before resubmitting.' }
+        : { title: 'Provider application needs changes', message: 'HomeFix reviewed your provider application. Check the decision details in your profile.' };
     await notificationService.notify({
       userId: updated.userId,
       type: 'PROVIDER_VERIFICATION_DECIDED',
-      title: 'Provider application updated',
-      message: `Your provider verification status is now ${status}.`,
+      ...notificationCopy,
       referenceType: 'PROVIDER',
       referenceId: updated._id,
     });
