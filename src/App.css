@@ -910,6 +910,25 @@
   gap: 15px;
 }
 
+.profile-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.2fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.profile-layout .form-panel h2 {
+  margin: 0;
+  color: #1d302d;
+  font-size: 1.45rem;
+}
+
+.field-help {
+  color: #788581;
+  font-size: 0.78rem;
+  font-weight: 450;
+}
+
 .booking-card > p {
   margin: 0;
   color: #53625c;
@@ -1035,6 +1054,10 @@
   }
 
   .booking-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-layout {
     grid-template-columns: 1fr;
   }
 }

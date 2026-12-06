@@ -4,6 +4,7 @@ import { authApi, clearAuthToken } from './services/api'
 import AuthPage from './pages/AuthPage'
 import BookingsPage from './pages/BookingsPage'
 import HomePage from './pages/HomePage'
+import ProfilePage from './pages/ProfilePage'
 import QuotationsPage from './pages/QuotationsPage'
 import RequestsPage from './pages/RequestsPage'
 
@@ -73,6 +74,7 @@ function App() {
               <a className={page === 'requests' ? 'active' : ''} href="#requests">Requests</a>
               <a className={page === 'quotations' ? 'active' : ''} href="#quotations">Quotations</a>
               <a className={page === 'bookings' ? 'active' : ''} href="#bookings">Bookings</a>
+              <a className={page === 'profile' ? 'active' : ''} href="#profile">Account</a>
               <span className="user-pill">{user.fullName}</span>
             </>
           ) : (
@@ -96,6 +98,15 @@ function App() {
       <main>
         {page === 'auth' ? (
           <AuthPage onAuthenticated={handleAuthenticated} />
+        ) : page === 'profile' ? (
+          user ? (
+            <ProfilePage user={user} />
+          ) : (
+            <section className="access-panel panel">
+              <h1>Sign in to update your profile.</h1>
+              <a className="button button-primary" href="#auth">Sign in or create an account</a>
+            </section>
+          )
         ) : page === 'bookings' ? (
           user ? (
             <BookingsPage
