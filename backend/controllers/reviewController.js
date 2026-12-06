@@ -76,8 +76,8 @@ export const moderateReview = asyncHandler(async (req, res) => {
     throw new Error('Review not found.')
   }
 
-  review.moderationStatus = moderationStatus || review.moderationStatus
-  review.adminNotes = adminNotes || review.adminNotes
+  if (moderationStatus !== undefined) review.moderationStatus = moderationStatus
+  if (adminNotes !== undefined) review.adminNotes = adminNotes
   review.moderatedBy = req.user._id
   review.moderatedAt = new Date()
 

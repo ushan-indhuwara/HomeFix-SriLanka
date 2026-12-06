@@ -134,6 +134,7 @@ export const complaintApi = {
 
 export const adminApi = {
   dashboard: () => apiRequest('/admin/dashboard'),
+  categories: () => apiRequest('/admin/categories'),
   verifications: () => apiRequest('/admin/providers/verifications'),
   reviewVerification: (id, data) =>
     apiRequest(`${idPath('/admin/providers', id)}/verification`, jsonRequest('PATCH', data)),
@@ -142,6 +143,8 @@ export const adminApi = {
     apiRequest(`${idPath('/admin/complaints', id)}`, jsonRequest('PATCH', data)),
   manageUser: (id, data) =>
     apiRequest(`${idPath('/admin/users', id)}`, jsonRequest('PATCH', data)),
+  users: (filters) => apiRequest(queryPath('/admin/users', filters)),
+  reviews: () => apiRequest('/admin/reviews'),
   auditEvents: () => apiRequest('/admin/audit-events'),
 }
 

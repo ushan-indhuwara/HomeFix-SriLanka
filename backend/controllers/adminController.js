@@ -36,6 +36,25 @@ export const getVerificationApplications = asyncHandler(async (req, res) => {
   res.json({ providers })
 })
 
+export const getUsers = asyncHandler(async (req, res) => {
+  const filters = { role: { $in: ['customer', 'serviceProvider'] } }
+  const search = String(req.query.search || '').trim()
+
+  if (search) {
+    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const expression = new RegExp(escapedSearch, 'i')
+    filters.$or = [{ fullName: expression }, { email: expression }]
+  }
+
+  const users = await User.find(filters).select('-passwordHash').sort({ createdAt: -1 }).limit(100)
+  res.json({ users })
+})
+
+export const getAllCategories = asyncHandler(async (req, res) => {
+  const categories = await ServiceCategory.find().sort({ displayOrder: 1, name: 1 })
+  res.json({ categories })
+})
+
 export const reviewProviderVerification = asyncHandler(async (req, res) => {
   const { status, reason } = req.body
   const { id } = req.params
@@ -56,6 +75,7 @@ export const reviewProviderVerification = asyncHandler(async (req, res) => {
     throw new Error('A reason is required for the administrator decision.')
   }
 
+  provider.providerProfile = provider.providerProfile || {}
   provider.providerProfile.verificationStatus = status
   provider.providerProfile.verificationDecisionReason = reason
   provider.providerProfile.reviewedBy = req.user._id
@@ -93,4 +113,13 @@ export const manageUser = asyncHandler(async (req, res) => {
 export const getAuditEvents = asyncHandler(async (req, res) => {
   const events = await AuditEvent.find().sort({ createdAt: -1 }).populate('actor', 'fullName email')
   res.json({ events })
+})
+
+export const getAllReviews = asyncHandler(async (req, res) => {
+  const reviews = await Review.find()
+    .populate('customer', 'fullName email')
+    .populate('provider', 'fullName email')
+    .sort({ createdAt: -1 })
+
+  res.json({ reviews })
 })

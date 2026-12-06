@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 import { authApi, clearAuthToken } from './services/api'
+import AdminPage from './pages/AdminPage'
 import AuthPage from './pages/AuthPage'
 import BookingsPage from './pages/BookingsPage'
 import FeedbackPage from './pages/FeedbackPage'
@@ -72,10 +73,16 @@ function App() {
           <a className={page === 'home' ? 'active' : ''} href="#home">Explore</a>
           {user ? (
             <>
-              <a className={page === 'requests' ? 'active' : ''} href="#requests">Requests</a>
-              <a className={page === 'quotations' ? 'active' : ''} href="#quotations">Quotations</a>
-              <a className={page === 'bookings' ? 'active' : ''} href="#bookings">Bookings</a>
-              <a className={page === 'feedback' ? 'active' : ''} href="#feedback">Reviews & support</a>
+              {user.role === 'administrator' ? (
+                <a className={page === 'admin' ? 'active' : ''} href="#admin">Admin</a>
+              ) : (
+                <>
+                  <a className={page === 'requests' ? 'active' : ''} href="#requests">Requests</a>
+                  <a className={page === 'quotations' ? 'active' : ''} href="#quotations">Quotations</a>
+                  <a className={page === 'bookings' ? 'active' : ''} href="#bookings">Bookings</a>
+                  <a className={page === 'feedback' ? 'active' : ''} href="#feedback">Reviews & support</a>
+                </>
+              )}
               <a className={page === 'profile' ? 'active' : ''} href="#profile">Account</a>
               <span className="user-pill">{user.fullName}</span>
             </>
@@ -100,6 +107,15 @@ function App() {
       <main>
         {page === 'auth' ? (
           <AuthPage onAuthenticated={handleAuthenticated} />
+        ) : page === 'admin' ? (
+          user?.role === 'administrator' ? (
+            <AdminPage />
+          ) : (
+            <section className="access-panel panel">
+              <h1>Administrator access is required.</h1>
+              {!user && <a className="button button-primary" href="#auth">Sign in</a>}
+            </section>
+          )
         ) : page === 'feedback' ? (
           user ? (
             <FeedbackPage user={user} />
