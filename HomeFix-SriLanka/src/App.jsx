@@ -3,6 +3,13 @@ import './App.css'
 import { api, jsonBody, readSession, saveSession } from './api'
 
 const serviceIcons = ['Electrical', 'Plumbing', 'AC Repair', 'Cleaning', 'Painting']
+const serviceGlyphs = [
+  'M13 2 4 14h7l-1 8 10-13h-7z',
+  'M12 3c-2.7 4-6 7.1-6 11a6 6 0 0 0 12 0c0-3.9-3.3-7-6-11z',
+  'M12 3v18M5 7l14 10M19 7 5 17M4 12h16',
+  'M12 3 14 9l6 3-6 2-2 7-2-7-6-2 6-3 2-6z',
+  'm14 4 6 6-9 9-6-6 9-9zM5 13l6 6M4 20l4-1',
+]
 
 function statusClass(status = '') {
   return status.toLowerCase().replaceAll('_', '-')
@@ -439,7 +446,7 @@ function App() {
             <form className="hero-search" onSubmit={searchProviders}>
               <label className="search-field"><span>What do you need?</span><select value={landingCategory} onChange={(event) => setLandingCategory(event.target.value)} aria-label="Choose a home service"><option value="">All services</option>{categoryList.map((service) => <option key={service.id} value={service.name}>{service.name}</option>)}</select></label>
               <label className="search-field location-field"><span>Service area</span><input value={landingArea} onChange={(event) => setLandingArea(event.target.value)} aria-label="Service area" placeholder="e.g. Colombo 05" /></label>
-              <button type="submit" className="primary-button search-submit"><span className="search-glyph" aria-hidden="true">⌕</span> Find a pro</button>
+              <button type="submit" className="primary-button search-submit"><svg className="search-glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg> Find a pro</button>
             </form>
             <div className="popular-searches"><span>Popular:</span>{['Electrical', 'Plumbing', 'AC Repair'].map((category) => <button key={category} type="button" onClick={() => selectLandingCategory(category)}>{category}</button>)}</div>
             <div className="trust-row">
@@ -454,7 +461,7 @@ function App() {
               <div className="scene-roof"></div>
               <div className="scene-house-body"><span></span><i></i></div>
             </div>
-            <div className="scene-person"><span className="person-head"></span><span className="person-body"></span><span className="person-tool">⌁</span></div>
+            <div className="scene-person"><span className="person-head"></span><span className="person-body"></span><span className="person-tool" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.5 6.5a5 5 0 0 0 6.3 6.3l-9.4 9.4a2.4 2.4 0 0 1-3.4-3.4l9.4-9.4a5 5 0 0 0-6.3-6.3l3 3-3.2 3.2-3-3a5 5 0 0 0 6.6.2Z" /></svg></span></div>
             <div className="hero-badge badge-top"><span className="badge-check">✓</span><span><strong>Verified pros</strong><small>Trusted local help</small></span></div>
             <div className="hero-badge badge-bottom"><strong>HomeFix</strong><span>Good help, right at home</span></div>
             <div className="scene-caption">LOCAL EXPERTS · REAL PEACE OF MIND</div>
@@ -471,7 +478,7 @@ function App() {
           <div className="service-grid">
             {categoryList.slice(0, 6).map((service, index) => (
               <button type="button" className={`service-card ${landingCategory === service.name ? 'is-selected' : ''}`} key={service.id} onClick={() => selectLandingCategory(service.name)}>
-                <span className={`service-icon tone-${index % 5}`} aria-hidden="true">{['EL', 'PL', 'AC', 'CL', 'PA'][index % 5]}</span>
+                <span className={`service-icon tone-${index % 5}`} aria-hidden="true"><svg viewBox="0 0 24 24"><path d={serviceGlyphs[index % serviceGlyphs.length]} /></svg></span>
                 <span className="service-card-copy"><strong>{service.name}</strong><span>Explore experts <b aria-hidden="true">↗</b></span></span>
               </button>
             ))}
@@ -504,7 +511,7 @@ function App() {
           <div className="provider-grid">
             {filteredProviders.slice(0, 3).map((provider, index) => (
               <article className="provider-card" key={provider.id}>
-                <div className="provider-cover"><span className={`provider-avatar tone-${index % 5}`}>{provider.businessName?.slice(0, 2).toUpperCase() || 'HF'}</span><span className="verified-label"><b>✓</b> Verified</span><button type="button" className="provider-save" aria-label={`Save ${provider.businessName || 'professional'}`}>♡</button></div>
+                <div className="provider-cover"><span className={`provider-avatar tone-${index % 5}`}>{provider.businessName?.slice(0, 2).toUpperCase() || 'HF'}</span><span className="verified-label"><b>✓</b> Verified</span></div>
                 <div className="provider-info">
                   <div className="provider-title"><h3>{provider.businessName}</h3><span className="provider-rating">★ {Number(provider.ratingAverage || 0).toFixed(1)}</span></div>
                   <p>{provider.description || 'Home service professional'}</p>
