@@ -15,19 +15,35 @@ const categories = [
 
 const seedCategories = async () => {
   try {
-    await mongoose.connect(process.env.MONGODB_URI)
-    for (const [index, name] of categories.entries()) {
-      await ServiceCategory.findOneAndUpdate(
-        { name },
-        { $set: { name, description: `${name} services`, isActive: true, displayOrder: index + 1 } },
-        { upsert: true, new: true },
-      )
+    if (!process.env.MONGODB_URI) {
+      throw new Error('MONGODB_URI is not defined in backend/.env.')
     }
+
+    await mongoose.connect(process.env.MONGODB_URI)
+
+    await ServiceCategory.bulkWrite(
+      categories.map((name, index) => ({
+        updateOne: {
+          filter: { name },
+          update: {
+            $set: {
+              name,
+              description: `${name} services`,
+              isActive: true,
+              displayOrder: index + 1,
+            },
+          },
+          upsert: true,
+        },
+      })),
+    )
+
     console.log('Seeded default service categories successfully.')
   } catch (error) {
     console.error('Seed error:', error.message)
+    process.exitCode = 1
   } finally {
-    mongoose.disconnect()
+    await mongoose.disconnect()
   }
 }
 
