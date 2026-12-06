@@ -917,6 +917,38 @@
   align-items: start;
 }
 
+.feedback-layout,
+.feedback-lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.feedback-lists {
+  margin-top: 40px;
+}
+
+.feedback-lists section {
+  min-width: 0;
+}
+
+.feedback-card {
+  display: grid;
+  gap: 10px;
+}
+
+.feedback-card p {
+  margin: 0;
+  color: #53625c;
+  line-height: 1.5;
+}
+
+.feedback-card h3 {
+  margin: 7px 0 0;
+  color: #263a33;
+}
+
 .profile-layout .form-panel h2 {
   margin: 0;
   color: #1d302d;
@@ -1058,6 +1090,11 @@
   }
 
   .profile-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .feedback-layout,
+  .feedback-lists {
     grid-template-columns: 1fr;
   }
 }
