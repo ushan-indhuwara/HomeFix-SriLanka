@@ -1,4 +1,5 @@
 import { SRI_LANKA_DISTRICTS } from '../constants/sri-lanka-locations.js';
+import { PROVIDER_REQUEST_RADIUS_KM } from '../constants/marketplace.js';
 import { fail } from '../utils/errors.js';
 import { requireText } from '../utils/validators.js';
 
@@ -8,6 +9,28 @@ const SRI_LANKA_BOUNDS = {
   minLongitude: 79.5,
   maxLongitude: 82.0,
 };
+
+export { PROVIDER_REQUEST_RADIUS_KM };
+
+export function distanceBetweenCoordinatesKm(from, to) {
+  if (!from || !to) return Infinity;
+  const radians = (degrees) => (degrees * Math.PI) / 180;
+  const latitudeDelta = radians(to.latitude - from.latitude);
+  const longitudeDelta = radians(to.longitude - from.longitude);
+  const fromLatitude = radians(from.latitude);
+  const toLatitude = radians(to.latitude);
+  const haversine =
+    Math.sin(latitudeDelta / 2) ** 2 +
+    Math.cos(fromLatitude) * Math.cos(toLatitude) * Math.sin(longitudeDelta / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+}
+
+export function isWithinProviderRequestRadius(requestLocation, providerLocation) {
+  return distanceBetweenCoordinatesKm(
+    requestLocation?.coordinates,
+    providerLocation?.coordinates,
+  ) <= PROVIDER_REQUEST_RADIUS_KM;
+}
 
 function parseCoordinates(value) {
   if (value == null) return null;

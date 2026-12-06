@@ -9,13 +9,22 @@ export function publicProvider(provider) {
     verificationEvidenceUrls: _verificationEvidenceUrls,
     verificationDecisionReason: _verificationDecisionReason,
     verifiedBy: _verifiedBy,
+    location,
     ...rest
   } = provider;
-  return sid(rest);
+  return sid({
+    ...rest,
+    ...(location ? { location: { district: location.district, city: location.city } } : {}),
+  });
 }
 
-function buildProviderInput(body, userId, old = {}) {
+function buildProviderInput(body, userId, old = {}, locationService) {
   const now = new Date();
+  const locationInput = body.location ?? old.location;
+  const location = locationInput == null ? null : locationService?.validateLocation(locationInput);
+  if (!location?.coordinates) {
+    throw fail(400, 'Choose your business location on the map so nearby requests can be matched');
+  }
   return {
     ...old,
     userId,
@@ -23,6 +32,7 @@ function buildProviderInput(body, userId, old = {}) {
     description: requireText(body.description ?? old.description, 3000, 'description'),
     categoryIds: parseStringArray(body.categoryIds ?? old.categoryIds, 'categoryIds'),
     serviceAreas: parseStringArray(body.serviceAreas ?? old.serviceAreas, 'serviceAreas'),
+    location,
     portfolioUrls: parseUrls(body.portfolioUrls ?? old.portfolioUrls),
     verificationEvidenceUrls: parseUrls(body.verificationEvidenceUrls ?? old.verificationEvidenceUrls),
     availabilityNote: String(body.availabilityNote ?? old.availabilityNote ?? '').slice(0, 300),
@@ -73,6 +83,7 @@ export function createProviderService({
   auditRepository,
   notificationService,
   uploadRepository,
+  locationService,
 }) {
   async function validateUploads(userId, profile) {
     const uploads = [
@@ -175,7 +186,7 @@ export function createProviderService({
     if (await providerRepository.findByUserId(uid)) {
       throw fail(409, 'Provider profile already exists');
     }
-    const profileDoc = buildProviderInput(body, uid);
+    const profileDoc = buildProviderInput(body, uid, {}, locationService);
     await validateUploads(uid, profileDoc);
     const created = await providerRepository.insert(profileDoc);
     return sid(created);
@@ -186,7 +197,7 @@ export function createProviderService({
     const old = await providerRepository.findByUserId(uid);
     if (!old) throw fail(404, 'Provider profile not found');
 
-    const updatedDoc = buildProviderInput(body, uid, old);
+    const updatedDoc = buildProviderInput(body, uid, old, locationService);
     await validateUploads(uid, updatedDoc);
     updatedDoc.verificationStatus = old.verificationStatus === 'APPROVED' ? 'APPROVED' : 'PENDING';
     updatedDoc.updatedAt = new Date();

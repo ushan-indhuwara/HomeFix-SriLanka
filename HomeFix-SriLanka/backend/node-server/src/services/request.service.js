@@ -2,6 +2,7 @@ import { fail } from '../utils/errors.js';
 import { sid } from '../utils/http.js';
 import { parseUrls, requireFutureDate, requireText } from '../utils/validators.js';
 import { OPEN_REQUEST_TTL_MS } from '../constants/marketplace.js';
+import { isWithinProviderRequestRadius } from './location.service.js';
 
 const draftFields = new Set([
   'categoryId',
@@ -19,6 +20,9 @@ function maskRequestForUnbookedProvider(request) {
     address: undefined,
     customerId: undefined,
     contactPreference: undefined,
+    location: request.location
+      ? { district: request.location.district, city: request.location.city }
+      : undefined,
     id: String(request._id),
     _id: undefined,
   };
@@ -41,6 +45,7 @@ export function createRequestService({
   providerRepository,
   quotationRepository,
   uploadRepository,
+  locationService,
 }) {
   async function validatePhotoOwnership(userId, photoUrls) {
     for (const url of photoUrls) {
@@ -62,6 +67,16 @@ export function createRequestService({
       throw fail(400, 'Choose an active service category');
     }
 
+    const location = body.location == null
+      ? null
+      : locationService?.validateLocation(body.location);
+    if (body.location != null && !location) {
+      throw fail(400, 'Map location validation is unavailable');
+    }
+    if (location && !location.coordinates) {
+      throw fail(400, 'Choose a point on the map for the service location');
+    }
+
     const contactPreference = String(body.contactPreference || 'PHONE').toUpperCase();
     if (!['PHONE', 'EMAIL'].includes(contactPreference)) {
       throw fail(400, 'contactPreference must be PHONE or EMAIL');
@@ -70,11 +85,12 @@ export function createRequestService({
     const fields = {
       categoryId,
       description: requireText(body.description, 3000, 'description'),
-      area: requireText(body.area, 100, 'area'),
-      address: requireText(body.address, 300, 'address'),
+      area: location?.district || requireText(body.area, 100, 'area'),
+      address: location ? (optionalText(body.address, 300, 'address') || '') : requireText(body.address, 300, 'address'),
       contactPreference,
       preferredDateTime: requireFutureDate(body.preferredDateTime, 'preferredDateTime', now),
       photoUrls: parseUrls(body.photoUrls),
+      ...(location ? { location } : {}),
     };
     return fields;
   }
@@ -194,9 +210,14 @@ export function createRequestService({
   async function listOpenForProvider(userId) {
     const provider = await providerRepository.findApprovedByUserId(userId);
     if (!provider) throw fail(403, 'Provider profile must be approved first');
+    if (!provider.location?.coordinates) {
+      throw fail(409, 'Set your business map location in your provider profile to receive nearby requests');
+    }
 
-    const list = await requestRepository.listOpenMatchingProvider(provider.categoryIds, provider.serviceAreas);
-    return list.map(maskRequestForUnbookedProvider);
+    const list = await requestRepository.listOpenMatchingProvider(provider.categoryIds, provider.location.coordinates);
+    return list
+      .filter((request) => isWithinProviderRequestRadius(request.location, provider.location))
+      .map(maskRequestForUnbookedProvider);
   }
 
   async function getById(user, id) {
@@ -212,9 +233,10 @@ export function createRequestService({
       const isBookedProvider = provider && request.booking?.providerId === String(provider._id);
       const isEligibleRequest =
         provider &&
+        provider.verificationStatus === 'APPROVED' &&
         ['OPEN', 'QUOTED'].includes(request.status) &&
         provider.categoryIds.includes(request.categoryId) &&
-        provider.serviceAreas.includes(request.area);
+        isWithinProviderRequestRadius(request.location, provider.location);
 
       if (!isBookedProvider && !isEligibleRequest) {
         throw fail(403, 'You cannot view this request');

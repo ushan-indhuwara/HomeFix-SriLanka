@@ -7,6 +7,7 @@ import { createMarketplaceExpiryService } from '../src/services/marketplace-expi
 import { createRequestRepository } from '../src/repositories/request.repository.js';
 import { createQuotationRepository } from '../src/repositories/quotation.repository.js';
 import { OPEN_REQUEST_TTL_MS } from '../src/constants/marketplace.js';
+import { createLocationService } from '../src/services/location.service.js';
 
 function createRequestServiceHarness() {
   const requests = new Map();
@@ -59,6 +60,7 @@ function createRequestServiceHarness() {
         withdrawnRequests.push(id);
       },
     },
+    locationService: createLocationService(),
     uploadRepository: {
       async findByUrl(url) {
         return uploads.get(url) || null;
@@ -108,11 +110,17 @@ test('approved providers can see matching open requests without customer private
     customerId: 'customer-1',
     categoryId: 'active-category',
     description: 'Repair the kitchen tap',
-    area: 'Colombo 05',
+    area: 'Colombo',
     address: '42 Park Road',
     contactPreference: 'PHONE',
     preferredDateTime: new Date(Date.now() + 60 * 60 * 1000),
-    photoUrls: [],
+    photoUrls: ['/api/uploads/photo-id'],
+    location: {
+      district: 'Colombo',
+      city: 'Maharagama',
+      coordinates: { latitude: 6.84, longitude: 79.93 },
+      source: 'MANUAL',
+    },
     status: 'OPEN',
     booking: null,
     createdAt: new Date(),
@@ -121,13 +129,21 @@ test('approved providers can see matching open requests without customer private
     _id: new ObjectId(),
     categoryIds: ['active-category'],
     serviceAreas: ['Colombo 05'],
+    verificationStatus: 'APPROVED',
+    location: { district: 'Colombo', city: 'Nugegoda', coordinates: { latitude: 6.84, longitude: 79.93 } },
+  };
+  const outsideRadius = {
+    ...request,
+    _id: new ObjectId(),
+    description: 'Repair a heater in Kandy',
+    location: { district: 'Kandy', city: 'Kandy', coordinates: { latitude: 7.29, longitude: 80.63 }, source: 'MANUAL' },
   };
   const service = createRequestService({
     requestRepository: {
-      async listOpenMatchingProvider(categoryIds, serviceAreas) {
+      async listOpenMatchingProvider(categoryIds, providerCoordinates) {
         assert.deepEqual(categoryIds, provider.categoryIds);
-        assert.deepEqual(serviceAreas, provider.serviceAreas);
-        return [request];
+        assert.deepEqual(providerCoordinates, provider.location.coordinates);
+        return [request, outsideRadius];
       },
     },
     serviceRepository: {},
@@ -146,10 +162,39 @@ test('approved providers can see matching open requests without customer private
   assert.equal(visible[0].description, request.description);
   assert.equal(visible[0].address, undefined);
   assert.equal(visible[0].customerId, undefined);
+  assert.deepEqual(visible[0].photoUrls, ['/api/uploads/photo-id']);
+  assert.deepEqual(visible[0].location, { district: 'Colombo', city: 'Maharagama' });
   await assert.rejects(
     service.listOpenForProvider('unapproved-provider'),
     (error) => error.status === 403,
   );
+});
+
+test('customers can create district-based requests with a validated map point and no typed street address', async () => {
+  const { service, requests } = createRequestServiceHarness();
+  const preferredDateTime = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  const created = await service.createRequest('customer-1', {
+    categoryId: 'active-category',
+    description: 'Repair a leaking kitchen tap',
+    area: 'Incorrect free-text area',
+    address: '',
+    preferredDateTime,
+    location: {
+      district: 'colombo',
+      city: 'Maharagama',
+      coordinates: { latitude: 6.84, longitude: 79.93 },
+    },
+  });
+  const saved = requests.get(created.id);
+
+  assert.equal(saved.area, 'Colombo');
+  assert.equal(saved.address, '');
+  assert.deepEqual(saved.location, {
+    district: 'Colombo',
+    city: 'Maharagama',
+    coordinates: { latitude: 6.84, longitude: 79.93 },
+    source: 'MANUAL',
+  });
 });
 
 test('draft request photos must be owned uploads with the request-photo purpose', async () => {
@@ -198,12 +243,14 @@ test('the first valid quotation advances an open request to QUOTED', async () =>
     customerId: 'customer-1',
     categoryId: 'active-category',
     area: 'Colombo 05',
+    location: { district: 'Colombo', city: 'Nugegoda', coordinates: { latitude: 6.84, longitude: 79.93 } },
     status: 'OPEN',
   };
   const provider = {
     _id: new ObjectId(),
     categoryIds: ['active-category'],
     serviceAreas: ['Colombo 05'],
+    location: { district: 'Colombo', city: 'Nugegoda', coordinates: { latitude: 6.84, longitude: 79.93 } },
   };
   let insertedQuotation;
   const notifications = [];

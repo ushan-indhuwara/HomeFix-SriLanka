@@ -5,7 +5,7 @@ export const SRI_LANKA_DISTRICTS = [
   { name: 'Batticaloa', cities: ['Batticaloa', 'Eravur', 'Kattankudy'] },
   {
     name: 'Colombo',
-    cities: ['Colombo', 'Dehiwala-Mount Lavinia', 'Maharagama', 'Moratuwa', 'Sri Jayawardenepura Kotte'],
+    cities: ['Colombo', 'Dehiwala-Mount Lavinia', 'Maharagama', 'Moratuwa', 'Nugegoda', 'Sri Jayawardenepura Kotte'],
   },
   { name: 'Galle', cities: ['Galle', 'Ambalangoda', 'Hikkaduwa'] },
   { name: 'Gampaha', cities: ['Gampaha', 'Ja-Ela', 'Kadawatha', 'Negombo', 'Wattala'] },
@@ -28,3 +28,23 @@ export const SRI_LANKA_DISTRICTS = [
   { name: 'Trincomalee', cities: ['Trincomalee', 'Kantale', 'Kinniya'] },
   { name: 'Vavuniya', cities: ['Vavuniya', 'Omanthai'] },
 ];
+
+export function serviceAreasForDistrictMatching(serviceAreas = []) {
+  const areas = serviceAreas.map((area) => String(area).trim().toLowerCase()).filter(Boolean);
+  const matches = new Set(serviceAreas.map((area) => String(area).trim()).filter(Boolean));
+
+  for (const district of SRI_LANKA_DISTRICTS) {
+    const districtName = district.name.toLowerCase();
+    const coversDistrict = areas.some((area) => (
+      area === districtName ||
+      district.cities.some((city) => {
+        const cityName = city.toLowerCase();
+        return area === cityName || area.startsWith(`${cityName} `);
+      })
+    ));
+
+    if (coversDistrict) matches.add(district.name);
+  }
+
+  return [...matches];
+}

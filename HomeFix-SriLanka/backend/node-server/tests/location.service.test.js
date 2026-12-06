@@ -8,7 +8,9 @@ test('manual location lookup lists Sri Lanka districts and common city options',
 
   assert.equal(districts.length, 25);
   assert.ok(districts.some((district) => (
-    district.name === 'Colombo' && district.cities.includes('Maharagama')
+    district.name === 'Colombo' &&
+    district.cities.includes('Maharagama') &&
+    district.cities.includes('Nugegoda')
   )));
 });
 
