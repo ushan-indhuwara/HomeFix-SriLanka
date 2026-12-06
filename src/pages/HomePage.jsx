@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { categoryApi, reviewApi, userApi } from '../services/api'
 
-function HomePage({ user }) {
+function HomePage({ user, onNavigate }) {
   const [categories, setCategories] = useState([])
   const [providers, setProviders] = useState([])
   const [filters, setFilters] = useState({ category: '', district: '', city: '', availability: '' })
@@ -52,14 +52,14 @@ function HomePage({ user }) {
     setFilters((current) => ({ ...current, [name]: value }))
   }
 
-  const searchProviders = async (event) => {
-    event.preventDefault()
+  const searchProviders = async (event, activeFilters = filters) => {
+    event?.preventDefault()
     setError('')
     setSelectedProvider(null)
     setLoading(true)
 
     try {
-      const response = await userApi.providers(filters)
+      const response = await userApi.providers(activeFilters)
       setProviders(response.providers || [])
     } catch (requestError) {
       setError(requestError.message)
@@ -91,7 +91,13 @@ function HomePage({ user }) {
           <p>Discover local professionals, compare quotations, and keep your service work in one place.</p>
           <div className="hero-actions">
             {user ? (
-              <a className="button button-primary" href="#providers">Find a provider</a>
+              <button
+                className="button button-primary"
+                type="button"
+                onClick={() => onNavigate('requests')}
+              >
+                Request a service
+              </button>
             ) : (
               <a className="button button-primary" href="#auth">Get started</a>
             )}
@@ -122,7 +128,9 @@ function HomePage({ user }) {
               type="button"
               key={category._id}
               onClick={() => {
-                setFilters((current) => ({ ...current, category: category._id }))
+                const nextFilters = { ...filters, category: category._id }
+                setFilters(nextFilters)
+                if (user) searchProviders(undefined, nextFilters)
                 document.getElementById('providers')?.scrollIntoView({ behavior: 'smooth' })
               }}
             >
