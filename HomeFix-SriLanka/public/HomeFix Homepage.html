@@ -4,17 +4,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
-/* Layout: dark hero + tonal sections, Material 3 colour roles from the HomeFix navy / crimson / peach palette */
+/* Layout: dark hero + tonal sections, using the HomeFix Figma navy / blue / amber palette */
 :root{
   color-scheme: light;
-  --md-primary:#b4182d; --md-on-primary:#ffffff;
-  --md-primary-container:#fde4e6; --md-on-primary-container:#410008;
-  --md-secondary:#242b49; --md-secondary-container:#e4e6f4; --md-on-secondary-container:#0d1330;
-  --md-accent:#fdaa81;
-  --md-surface:#fbf8f9; --md-surface-low:#f6f2f4; --md-surface-container:#f0ebee; --md-surface-lowest:#ffffff;
-  --md-on-surface:#181a2f; --md-on-surface-variant:#4a5470;
-  --md-outline:#c9c3cb; --md-outline-variant:#e6e0e5;
-  --md-inverse-surface:#141629;
+  --md-primary:#0f3d6e; --md-on-primary:#ffffff;
+  --md-primary-container:#dce7f5; --md-on-primary-container:#0b2a4d;
+  --md-secondary:#1e5ba8; --md-secondary-container:#e7f0fa; --md-on-secondary-container:#0b2a4d;
+  --md-accent:#f59e0b;
+  --md-surface:#f7faff; --md-surface-low:#f1f6fb; --md-surface-container:#eaf1f8; --md-surface-lowest:#ffffff;
+  --md-on-surface:#0f172a; --md-on-surface-variant:#475569;
+  --md-outline:#cbd5e1; --md-outline-variant:#dce7f5;
+  --md-inverse-surface:#0b2a4d;
   --font:'Inter','Roboto',system-ui,-apple-system,'Segoe UI',sans-serif;
 }
 body{
@@ -32,7 +32,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .site-header{position:sticky;top:env(safe-area-inset-top,0px);z-index:50}
 .fab{bottom:calc(1.25rem + env(safe-area-inset-bottom,0px))}
 button{font-family:inherit;cursor:pointer}
-*:focus-visible{outline:3px solid rgba(180,24,45,.45);outline-offset:2px}
+*:focus-visible{outline:3px solid rgba(15,61,110,.45);outline-offset:2px}
 .min-w-0-all > *{min-width:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -45,7 +45,7 @@ button{font-family:inherit;cursor:pointer}
   <header class="site-header border-b border-[var(--md-outline-variant)] bg-white/90 backdrop-blur-xl">
     <div class="wrap flex h-20 items-center justify-between">
       <a href="#" aria-label="HomeFix home" class="flex items-center gap-2.5">
-        <span class="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#242b49] to-[#541628] text-white shadow-md"><i data-lucide="wrench" class="h-5 w-5"></i></span>
+        <span class="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#1e5ba8] to-[#0b2a4d] text-white shadow-md"><i data-lucide="wrench" class="h-5 w-5"></i></span>
         <span class="text-2xl font-extrabold tracking-tight">HomeFix</span>
       </a>
       <nav id="nav" class="hidden items-center gap-1 text-sm font-semibold lg:flex" aria-label="Primary"></nav>
@@ -72,12 +72,12 @@ button{font-family:inherit;cursor:pointer}
     <section class="pt-6 sm:pt-8">
       <div class="wrap">
         <div class="relative overflow-hidden rounded-[28px] bg-[var(--md-inverse-surface)] text-white sm:rounded-[40px]">
-          <div class="pointer-events-none absolute -right-24 -top-32 h-[460px] w-[460px] rounded-full bg-[#fdaa81]/15"></div>
+          <div class="pointer-events-none absolute -right-24 -top-32 h-[460px] w-[460px] rounded-full bg-[#f59e0b]/15"></div>
           <div class="pointer-events-none absolute -bottom-40 left-1/3 h-[380px] w-[380px] rounded-full bg-white/[0.03]"></div>
 
           <div class="relative grid items-center gap-12 px-6 py-12 sm:px-10 lg:grid-cols-12 lg:px-16 lg:py-20 min-w-0-all">
             <div class="lg:col-span-7">
-              <span class="inline-flex items-center gap-2 rounded-full border border-[#fdaa81]/30 bg-[#fdaa81]/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--md-accent)]"><i data-lucide="badge-check" class="h-4 w-4"></i> Admin-verified providers</span>
+              <span class="inline-flex items-center gap-2 rounded-full border border-[#f59e0b]/30 bg-[#f59e0b]/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--md-accent)]"><i data-lucide="badge-check" class="h-4 w-4"></i> Admin-verified providers</span>
               <h1 class="mt-6 text-[40px] font-extrabold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl xl:text-[4.25rem]" style="text-wrap:balance">Find trusted home service <span class="text-[var(--md-accent)]">professionals</span></h1>
               <p class="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">Describe your problem, compare itemised quotations from verified electricians, plumbers, AC technicians and more, then book with confidence.</p>
 
@@ -215,7 +215,7 @@ button{font-family:inherit;cursor:pointer}
     <section class="pb-20">
       <div class="wrap">
         <div class="relative overflow-hidden rounded-[28px] bg-[var(--md-inverse-surface)] p-8 sm:rounded-[40px] sm:p-12 lg:p-16">
-          <div class="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[#fdaa81]/15"></div>
+          <div class="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[#f59e0b]/15"></div>
           <div class="relative flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
             <div>
               <h2 class="text-[28px] font-extrabold tracking-tight text-white sm:text-[36px]">Are you a skilled worker?</h2>
@@ -229,12 +229,12 @@ button{font-family:inherit;cursor:pointer}
   </main>
 
   <!-- FOOTER -->
-  <footer class="bg-[#0e1020] pb-24 pt-16 text-sm text-slate-400 sm:pb-10">
+  <footer class="bg-[#0b2a4d] pb-24 pt-16 text-sm text-slate-400 sm:pb-10">
     <div class="wrap">
       <div class="mb-12 grid gap-10 md:grid-cols-12">
         <div class="space-y-4 md:col-span-5">
           <div class="flex items-center gap-2.5">
-            <span class="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#242b49] to-[#541628] text-white"><i data-lucide="wrench" class="h-5 w-5"></i></span>
+            <span class="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#1e5ba8] to-[#0b2a4d] text-white"><i data-lucide="wrench" class="h-5 w-5"></i></span>
             <span class="text-2xl font-extrabold tracking-tight text-white">HomeFix</span>
           </div>
           <p class="max-w-sm leading-relaxed">Trusted home service professionals across Sri Lanka: verified providers, transparent quotations, tracked jobs.</p>
@@ -274,15 +274,15 @@ button{font-family:inherit;cursor:pointer}
     { icon: 'star', t: 'Review', d: 'After completion, rate the provider to help others decide.' }
   ];
   var PROVIDERS = [
-    { ini: 'NP', name: 'Nimal Perera Electricals', trade: 'Electrical • Wiring • Repairs', cat: 'Electrical', rating: 4.8, reviews: 120, area: 'Colombo, Kandy', price: 2500, tone: '#242b49' },
-    { ini: 'KP', name: 'Kesun Plumbing Services', trade: 'Plumbing • Leak repair', cat: 'Plumbing', rating: 4.7, reviews: 84, area: 'Nugegoda, Maharagama', price: 2000, tone: '#b4182d' },
-    { ini: 'CA', name: 'CoolAir Technicians', trade: 'AC install & service', cat: 'AC install & repair', rating: 4.9, reviews: 92, area: 'Colombo 05', price: 3500, tone: '#541628' },
+    { ini: 'NP', name: 'Nimal Perera Electricals', trade: 'Electrical • Wiring • Repairs', cat: 'Electrical', rating: 4.8, reviews: 120, area: 'Colombo, Kandy', price: 2500, tone: '#1e5ba8' },
+    { ini: 'KP', name: 'Kesun Plumbing Services', trade: 'Plumbing • Leak repair', cat: 'Plumbing', rating: 4.7, reviews: 84, area: 'Nugegoda, Maharagama', price: 2000, tone: '#0f3d6e' },
+    { ini: 'CA', name: 'CoolAir Technicians', trade: 'AC install & service', cat: 'AC install & repair', rating: 4.9, reviews: 92, area: 'Colombo 05', price: 3500, tone: '#0b2a4d' },
     { ini: 'LC', name: 'Lanka Clean Pro', trade: 'Home & office cleaning', cat: 'Cleaning', rating: 4.5, reviews: 152, area: 'Galle, Matara', price: 4000, tone: '#37415c' }
   ];
   var QUOTES = [
-    { n: 'Nimal Perera', p: 'LKR 2,500', tag: 'Best price', tone: '#242b49', i: 'NP' },
-    { n: 'Kesun Plumbing', p: 'LKR 2,800', tag: 'Available today', tone: '#b4182d', i: 'KP' },
-    { n: 'CoolAir Tech', p: 'LKR 3,100', tag: 'Top rated', tone: '#541628', i: 'CA' }
+    { n: 'Nimal Perera', p: 'LKR 2,500', tag: 'Best price', tone: '#1e5ba8', i: 'NP' },
+    { n: 'Kesun Plumbing', p: 'LKR 2,800', tag: 'Available today', tone: '#0f3d6e', i: 'KP' },
+    { n: 'CoolAir Tech', p: 'LKR 3,100', tag: 'Top rated', tone: '#0b2a4d', i: 'CA' }
   ];
   var STORIES = [
     { q: 'I compared three itemised quotes in one evening and the electrician arrived exactly when promised.', n: 'Ishara W.', pl: 'Colombo 05', s: 'Electrical repair' },
@@ -334,7 +334,7 @@ button{font-family:inherit;cursor:pointer}
       var on = state.service === s.name;
       var cls = on
         ? 'border-transparent bg-[var(--md-accent)] text-[var(--md-inverse-surface)]'
-        : 'border-white/20 bg-white/5 text-slate-100 hover:border-[var(--md-accent)] hover:bg-[#fdaa81]/15';
+        : 'border-white/20 bg-white/5 text-slate-100 hover:border-[var(--md-accent)] hover:bg-[#f59e0b]/15';
       return '<button type="button" data-svc="' + s.name + '" aria-pressed="' + on + '" class="flex items-center gap-1.5 rounded-full border px-3.5 py-2 font-semibold transition ' + cls + '"><i data-lucide="' + s.icon + '" class="h-3.5 w-3.5"></i> ' + s.name + '</button>';
     }).join('');
   }
@@ -356,8 +356,8 @@ button{font-family:inherit;cursor:pointer}
   function renderServices() {
     $('serviceGrid').innerHTML = SERVICES.map(function (s) {
       var sel = state.service === s.name;
-      return '<button data-svc="' + s.name + '" aria-pressed="' + sel + '" class="group min-w-0 rounded-[24px] border bg-white p-6 text-left shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#eab6a6] hover:shadow-lg ' +
-        (sel ? 'border-[#eab6a6]' : 'border-[var(--md-outline-variant)]') + '">' +
+      return '<button data-svc="' + s.name + '" aria-pressed="' + sel + '" class="group min-w-0 rounded-[24px] border bg-white p-6 text-left shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#a9c3e3] hover:shadow-lg ' +
+        (sel ? 'border-[#a9c3e3]' : 'border-[var(--md-outline-variant)]') + '">' +
         '<span class="grid h-12 w-12 place-items-center rounded-2xl transition group-hover:bg-[var(--md-primary)] group-hover:text-white ' +
         (sel ? 'bg-[var(--md-primary)] text-white' : 'bg-[var(--md-secondary-container)] text-[var(--md-secondary)]') + '"><i data-lucide="' + s.icon + '" class="h-6 w-6"></i></span>' +
         '<h4 class="mt-5 text-[15px] font-bold tracking-tight">' + s.name + '</h4>' +
@@ -382,9 +382,9 @@ button{font-family:inherit;cursor:pointer}
     }
     $('providerGrid').innerHTML = list.map(function (p) {
       var saved = state.saved.indexOf(p.name) > -1;
-      return '<article class="flex min-w-0 flex-col justify-between rounded-[28px] border border-[var(--md-outline-variant)] bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#eab6a6] hover:shadow-lg"><div>' +
+      return '<article class="flex min-w-0 flex-col justify-between rounded-[28px] border border-[var(--md-outline-variant)] bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#a9c3e3] hover:shadow-lg"><div>' +
         '<div class="flex items-start justify-between"><span class="grid h-14 w-14 place-items-center rounded-2xl text-lg font-extrabold text-white" style="background:' + p.tone + '">' + p.ini + '</span>' +
-        '<button data-save="' + p.name + '" aria-pressed="' + saved + '" aria-label="Save ' + p.name + '" class="rounded-full p-2 text-[var(--md-on-surface-variant)] transition hover:bg-[var(--md-primary-container)] hover:text-[var(--md-primary)]"><i data-lucide="heart" class="h-5 w-5' + (saved ? ' fill-[#b4182d] text-[#b4182d]' : '') + '"></i></button></div>' +
+        '<button data-save="' + p.name + '" aria-pressed="' + saved + '" aria-label="Save ' + p.name + '" class="rounded-full p-2 text-[var(--md-on-surface-variant)] transition hover:bg-[var(--md-primary-container)] hover:text-[var(--md-primary)]"><i data-lucide="heart" class="h-5 w-5' + (saved ? ' fill-[#0f3d6e] text-[#0f3d6e]' : '') + '"></i></button></div>' +
         '<h3 class="mt-4 font-bold leading-tight tracking-tight">' + p.name + '</h3>' +
         '<p class="mt-1 text-xs text-[var(--md-on-surface-variant)]">' + p.trade + '</p>' +
         '<div class="mt-4 flex items-center gap-1.5 text-sm font-bold"><i data-lucide="star" class="h-4 w-4 fill-amber-400 text-amber-400"></i> ' + p.rating + '<span class="text-xs font-normal text-[var(--md-on-surface-variant)]">(' + p.reviews + ' reviews)</span></div>' +
@@ -399,7 +399,7 @@ button{font-family:inherit;cursor:pointer}
       var stars = '';
       for (var i = 0; i < 5; i++) stars += '<i data-lucide="star" class="h-4 w-4 fill-amber-400 text-amber-400"></i>';
       return '<figure class="m-0 flex min-w-0 flex-col justify-between rounded-[28px] bg-[var(--md-surface-low)] p-8"><div>' +
-        '<i data-lucide="quote" class="h-8 w-8 text-[#b4182d]/70"></i>' +
+        '<i data-lucide="quote" class="h-8 w-8 text-[#0f3d6e]/70"></i>' +
         '<div class="mt-4 flex gap-0.5" aria-label="5 out of 5 stars">' + stars + '</div>' +
         '<blockquote class="m-0 mt-4 text-[17px] leading-relaxed">“' + t.q + '”</blockquote></div>' +
         '<figcaption class="mt-6 flex items-center gap-3 border-t border-[var(--md-outline-variant)] pt-5">' +
