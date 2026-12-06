@@ -64,11 +64,6 @@ export function createAdminService({
     return list.map(adminUser);
   }
 
-  async function listBookings() {
-    const list = await requestRepository.listAllBookings();
-    return list.map((request) => ({ ...sid(request.booking), requestId: String(request._id), description: request.description, area: request.area, preferredDateTime: request.preferredDateTime }));
-  }
-
   async function updateUser(actorId, id, body) {
     const patch = {};
     const hasStatus = 'accountStatus' in body || 'active' in body;
@@ -168,7 +163,13 @@ export function createAdminService({
       { description: searchPattern(search) },
       { area: searchPattern(search) },
     ];
-    return (await requestRepository.searchBookingsForAdmin(filter)).map(sid);
+    return (await requestRepository.searchBookingsForAdmin(filter)).map((request) => ({
+      ...sid(request.booking),
+      requestId: String(request._id),
+      description: request.description,
+      area: request.area,
+      preferredDateTime: request.preferredDateTime,
+    }));
   }
 
   async function listReviews(query = {}) {
@@ -240,7 +241,6 @@ export function createAdminService({
     listRequests,
     listBookings,
     listUsers,
-    listBookings,
     updateUser,
     listReviews,
     setReviewVisibility,

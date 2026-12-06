@@ -112,7 +112,6 @@ export function createApiRouter({
   router.get('/admin/bookings', authenticate, requireRoles('ADMIN'), adminController.listBookings);
   router.get('/admin/dashboard', authenticate, requireRoles('ADMIN'), adminController.getDashboard);
   router.get('/admin/users', authenticate, requireRoles('ADMIN'), adminController.listUsers);
-  router.get('/admin/bookings', authenticate, requireRoles('ADMIN'), adminController.listBookings);
   router.patch('/admin/users/:id', authenticate, requireRoles('ADMIN'), adminController.updateUser);
   router.get('/admin/reviews', authenticate, requireRoles('ADMIN'), adminController.listReviews);
   router.patch('/admin/reviews/:id/visibility', authenticate, requireRoles('ADMIN'), adminController.setReviewVisibility);
