@@ -25,12 +25,13 @@ export function saveSession(session) {
 
 export async function api(path, options = {}) {
   const session = readSession()
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
   let response
   try {
     response = await fetch(`${API_BASE}/api${path}`, {
       ...options,
       headers: {
-        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
         ...(session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {}),
         ...options.headers,
       },
