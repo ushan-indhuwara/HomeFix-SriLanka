@@ -33,6 +33,15 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'HomeFix Sri Lanka API is running.' })
 })
 
+app.use('/api', async (req, res, next) => {
+  try {
+    await connectDB()
+    next()
+  } catch (error) {
+    next(error)
+  }
+})
+
 app.use('/api/auth', authRoutes)
 app.use('/api/users', userRoutes)
 app.use('/api/categories', categoryRoutes)
@@ -58,4 +67,8 @@ const startServer = async () => {
   }
 }
 
-startServer()
+if (process.env.VERCEL !== '1') {
+  startServer()
+}
+
+export default app
