@@ -23,8 +23,6 @@ function App() {
   const [dbStatus, setDbStatus] = useState('checking')
   const [services, setServices] = useState([])
   const [providers, setProviders] = useState([])
-  const [landingCategory, setLandingCategory] = useState('')
-  const [landingArea, setLandingArea] = useState('Colombo 05')
   const [activeView, setActiveView] = useState('overview')
   const [authMode, setAuthMode] = useState(null)
   const [authForm, setAuthForm] = useState({
@@ -393,86 +391,49 @@ function App() {
   }
 
   function renderLanding() {
-    const categoryList = services.length
-      ? services
-      : serviceIcons.map((name, index) => ({ id: `fallback-${index}`, name }))
-    const featuredProviders = providers.length ? providers : [
-      { id: 'sample-1', businessName: 'Nimal Perera', description: 'Plumbing specialist · Colombo', serviceAreas: ['Colombo'], indicativePriceFromLkr: 1500, ratingAverage: 4.9 },
-      { id: 'sample-2', businessName: 'Sajith Fernando', description: 'Electrical technician · Nugegoda', serviceAreas: ['Colombo'], indicativePriceFromLkr: 2200, ratingAverage: 4.8 },
-      { id: 'sample-3', businessName: 'Pradeep Silva', description: 'AC installation · Colombo', serviceAreas: ['Colombo'], indicativePriceFromLkr: 3100, ratingAverage: 4.7 },
-    ]
-    const filteredProviders = featuredProviders.filter((provider) => {
-      const searchableText = [provider.businessName, provider.description, provider.category, provider.categoryName, provider.serviceAreas]
-        .flat()
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-      const selectedService = categoryList.find((service) => service.name === landingCategory)
-      const matchesCategory = !landingCategory
-        || searchableText.includes(landingCategory.toLowerCase())
-        || (selectedService && provider.categoryIds?.some((id) => String(id) === String(selectedService.id)))
-      const areaQuery = landingArea.trim().toLowerCase()
-      const matchesArea = !areaQuery || provider.serviceAreas?.some((area) => {
-        const normalizedArea = String(area).toLowerCase()
-        return normalizedArea.includes(areaQuery) || areaQuery.includes(normalizedArea)
-      })
-      return matchesCategory && matchesArea
-    })
-
-    function searchProviders(event) {
-      event.preventDefault()
-      document.getElementById('providers')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-
-    function selectLandingCategory(category) {
-      setLandingCategory(category)
-      document.getElementById('providers')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-
     return (
       <>
         <section className="landing-hero">
           <div className="hero-copy">
-            <div className="eyebrow-pill"><span className="eyebrow-dot"></span> Sri Lanka's trusted home services</div>
-            <h1>Home repairs,<br /><span>handled.</span></h1>
-            <p>Find dependable local professionals for every fix, refresh and home project. Compare clear quotes and book with confidence.</p>
-            <form className="hero-search" onSubmit={searchProviders}>
-              <label className="search-field"><span>What do you need?</span><select value={landingCategory} onChange={(event) => setLandingCategory(event.target.value)} aria-label="Choose a home service"><option value="">All services</option>{categoryList.map((service) => <option key={service.id} value={service.name}>{service.name}</option>)}</select></label>
-              <label className="search-field location-field"><span>Service area</span><input value={landingArea} onChange={(event) => setLandingArea(event.target.value)} aria-label="Service area" placeholder="e.g. Colombo 05" /></label>
-              <button type="submit" className="primary-button search-submit"><span className="search-glyph" aria-hidden="true">⌕</span> Find a pro</button>
-            </form>
-            <div className="popular-searches"><span>Popular:</span>{['Electrical', 'Plumbing', 'AC Repair'].map((category) => <button key={category} type="button" onClick={() => selectLandingCategory(category)}>{category}</button>)}</div>
+            <div className="eyebrow-pill">Sri Lanka's trusted home services</div>
+            <h1>Find the right expert for every job.</h1>
+            <p>Request a service, compare verified professionals, book securely, and manage the entire project in one place.</p>
+            <div className="hero-actions">
+              <button type="button" className="primary-button" onClick={() => openAuth('register')}>Get started</button>
+              <a className="secondary-button" href="#services">Explore services</a>
+            </div>
             <div className="trust-row">
-              <span><b>✓</b> Verified professionals</span>
-              <span><b>✓</b> Clear quotations</span>
-              <span><b>✓</b> Prices in LKR</span>
+              <span>✓ Admin-verified providers</span>
+              <span>✓ Secure payments</span>
+              <span>✓ Customer reviews</span>
             </div>
           </div>
-          <div className="hero-visual" role="img" aria-label="Illustration of a home and a local service professional">
-            <div className="scene-sun"></div>
-            <div className="scene-house">
-              <div className="scene-roof"></div>
-              <div className="scene-house-body"><span></span><i></i></div>
+          <div className="hero-visual" aria-label="Home service illustration">
+            <div className="hero-orbit orbit-one"></div>
+            <div className="hero-orbit orbit-two"></div>
+            <div className="hero-badge badge-top"><strong>4.8</strong><span>Top-rated service</span></div>
+            <div className="hero-house">
+              <div className="house-roof"></div>
+              <div className="house-body">
+                <div className="house-window"></div>
+                <div className="house-door"></div>
+              </div>
             </div>
-            <div className="scene-person"><span className="person-head"></span><span className="person-body"></span><span className="person-tool">⌁</span></div>
-            <div className="hero-badge badge-top"><span className="badge-check">✓</span><span><strong>Verified pros</strong><small>Trusted local help</small></span></div>
-            <div className="hero-badge badge-bottom"><strong>HomeFix</strong><span>Good help, right at home</span></div>
-            <div className="scene-caption">LOCAL EXPERTS · REAL PEACE OF MIND</div>
+            <div className="hero-badge badge-bottom"><strong>15 min</strong><span>Average response</span></div>
           </div>
         </section>
 
-        <section className="market-benefits" aria-label="HomeFix benefits"><span><b>01</b> Trusted local professionals</span><span><b>02</b> Itemised quotations</span><span><b>03</b> Book and track in one place</span></section>
-
         <section className="landing-services" id="services">
           <div className="section-heading">
-            <div><span className="section-kicker">Browse the marketplace</span><h2>Find help for every corner</h2><p className="section-subtitle">Choose a service to see experienced professionals near you.</p></div>
-            <button type="button" className="link-button" onClick={() => openAuth('register')}>All services <span aria-hidden="true">→</span></button>
+            <div><span className="section-kicker">Popular categories</span><h2>What do you need fixed?</h2></div>
+            <button type="button" className="link-button" onClick={() => openAuth('register')}>View all</button>
           </div>
           <div className="service-grid">
-            {categoryList.slice(0, 6).map((service, index) => (
-              <button type="button" className={`service-card ${landingCategory === service.name ? 'is-selected' : ''}`} key={service.id} onClick={() => selectLandingCategory(service.name)}>
-                <span className={`service-icon tone-${index % 5}`} aria-hidden="true">{['EL', 'PL', 'AC', 'CL', 'PA'][index % 5]}</span>
-                <span className="service-card-copy"><strong>{service.name}</strong><span>Explore experts <b aria-hidden="true">↗</b></span></span>
+            {(services.length ? services : serviceIcons.map((name, index) => ({ id: `fallback-${index}`, name })).slice(0, 5)).map((service, index) => (
+              <button type="button" className="service-card" key={service.id} onClick={() => openAuth('register')}>
+                <span className={`service-icon tone-${index % 5}`}>{['⚡', '🔧', '❄', '✦', '▣'][index % 5]}</span>
+                <strong>{service.name}</strong>
+                <span>View professionals →</span>
               </button>
             ))}
           </div>
@@ -498,24 +459,28 @@ function App() {
 
         <section className="providers-section" id="providers">
           <div className="section-heading">
-            <div><span className="section-kicker">Made for your home</span><h2>{landingCategory ? `${landingCategory} professionals` : 'Top professionals near you'}</h2><p className="section-subtitle">Compare experience, ratings and starting prices before you book.</p></div>
-            {landingCategory ? <button type="button" className="link-button clear-filter" onClick={() => setLandingCategory('')}>Clear filter <span aria-hidden="true">×</span></button> : null}
+            <div><span className="section-kicker">Featured professionals</span><h2>Highly rated near you</h2></div>
           </div>
           <div className="provider-grid">
-            {filteredProviders.slice(0, 3).map((provider, index) => (
+            {(providers.length ? providers : [
+              { id: '1', businessName: 'Nimal Perera', description: 'Plumbing specialist', indicativePriceFromLkr: 1500, ratingAverage: 4.9 },
+              { id: '2', businessName: 'Sajith Fernando', description: 'Electrical technician', indicativePriceFromLkr: 2200, ratingAverage: 4.8 },
+              { id: '3', businessName: 'Pradeep Silva', description: 'AC installation', indicativePriceFromLkr: 3100, ratingAverage: 4.7 },
+            ]).slice(0, 3).map((provider, index) => (
               <article className="provider-card" key={provider.id}>
-                <div className="provider-cover"><span className={`provider-avatar tone-${index % 5}`}>{provider.businessName?.slice(0, 2).toUpperCase() || 'HF'}</span><span className="verified-label"><b>✓</b> Verified</span><button type="button" className="provider-save" aria-label={`Save ${provider.businessName || 'professional'}`}>♡</button></div>
+                <div className={`provider-avatar tone-${index % 5}`}>{provider.businessName?.slice(0, 2).toUpperCase() || 'HF'}</div>
                 <div className="provider-info">
-                  <div className="provider-title"><h3>{provider.businessName}</h3><span className="provider-rating">★ {Number(provider.ratingAverage || 0).toFixed(1)}</span></div>
+                  <span className="verified-label">Verified</span>
+                  <h3>{provider.businessName}</h3>
                   <p>{provider.description || 'Home service professional'}</p>
                 </div>
                 <div className="provider-meta">
-                  <span>Starting from</span><strong>{provider.indicativePriceFromLkr != null ? formatMoney(provider.indicativePriceFromLkr) : 'Quote on request'}</strong>
+                  <strong>{provider.indicativePriceFromLkr != null ? formatMoney(provider.indicativePriceFromLkr) : 'Quote on request'}</strong>
+                  <span>★ {Number(provider.ratingAverage || 0).toFixed(1)}</span>
                 </div>
-                <button type="button" className="secondary-button" onClick={() => openAuth('register')}>View professional <span aria-hidden="true">→</span></button>
+                <button type="button" className="secondary-button" onClick={() => openAuth('register')}>View profile</button>
               </article>
             ))}
-            {!filteredProviders.length ? <div className="provider-empty"><strong>No professionals match this service yet.</strong><span>Try another category or clear the filter to explore all pros.</span></div> : null}
           </div>
         </section>
       </>
