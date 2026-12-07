@@ -1,7 +1,5 @@
 import Booking from '../models/Booking.js'
 import Quotation from '../models/Quotation.js'
-import ServiceRequest from '../models/ServiceRequest.js'
-import User from '../models/User.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 
 export const acceptQuotation = asyncHandler(async (req, res) => {

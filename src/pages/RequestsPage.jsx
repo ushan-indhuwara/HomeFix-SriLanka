@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { bookingApi, categoryApi, quotationApi, requestApi } from '../services/api'
 
 const emptyRequest = {
@@ -31,27 +31,28 @@ function RequestsPage({ user, onNavigate }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  const loadData = async () => {
+  const loadData = useCallback(async (isActive = () => true) => {
     const [requestResponse, categoryResponse] = await Promise.all([
       isProvider ? requestApi.open() : requestApi.mine(),
       categoryApi.list(),
     ])
-    setRequests(isProvider ? requestResponse.requests || [] : requestResponse.requests || [])
+    if (!isActive()) return
+    setRequests(requestResponse.requests || [])
     setCategories(categoryResponse.categories || [])
-  }
+  }, [isProvider])
 
   useEffect(() => {
     let active = true
     const load = async () => {
       try {
-        await loadData()
+        await loadData(() => active)
       } catch (requestError) {
         if (active) setError(requestError.message)
       }
     }
     load()
     return () => { active = false }
-  }, [isProvider])
+  }, [loadData])
 
   const updateForm = (event) => {
     const { name, value } = event.target

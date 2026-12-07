@@ -15,24 +15,26 @@ export const protect = asyncHandler(async (req, res, next) => {
     throw new Error('Authentication required.')
   }
 
+  let decoded
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET)
-    const user = await User.findById(decoded.id).select('-passwordHash')
-
-    if (!user) {
-      res.status(401)
-      throw new Error('User not found.')
-    }
-
-    if (user.accountStatus !== 'active') {
-      res.status(403)
-      throw new Error('Your account is not active.')
-    }
-
-    req.user = user
-    next()
-  } catch (error) {
+    decoded = jwt.verify(token, process.env.JWT_SECRET)
+  } catch {
     res.status(401)
     throw new Error('Invalid or expired token.')
   }
+
+  const user = await User.findById(decoded.id).select('-passwordHash')
+
+  if (!user) {
+    res.status(401)
+    throw new Error('User not found.')
+  }
+
+  if (user.accountStatus !== 'active') {
+    res.status(403)
+    throw new Error('Your account is not active.')
+  }
+
+  req.user = user
+  next()
 })
