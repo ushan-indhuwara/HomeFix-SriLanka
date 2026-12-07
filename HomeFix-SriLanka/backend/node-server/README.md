@@ -1,6 +1,6 @@
 # HomeFix Node.js API
 
-Express + MongoDB version of the HomeFix REST API. It uses the same `homefix` database and collections as `backend/java-server`; it does not seed, clear, or migrate existing records. The Java server is kept as a fallback.
+Express + MongoDB version of the HomeFix REST API. It uses the existing `homefix` database and collections; it does not seed, clear, or migrate existing records.
 
 ## Requirements
 
@@ -19,14 +19,14 @@ Start the API using `backend/node-server/.env` (it contains the Atlas credential
 .\run-node-backend.ps1
 ```
 
-It uses port `8081` by default so it can run beside the Java API on `8080`. Check it in another PowerShell window:
+It uses port `8081` by default. Check it in another PowerShell window:
 
 ```powershell
 Invoke-RestMethod http://localhost:8081/api/health
 Invoke-RestMethod http://localhost:8081/api/services | ConvertTo-Json -Depth 5
 ```
 
-After you stop the Java server, start Node on port `8080` so the existing Vite `/api` proxy continues to work:
+Start Node on port `8080` so the existing Vite `/api` proxy works:
 
 ```powershell
 .\run-node-backend.ps1 -Port 8080
@@ -115,8 +115,8 @@ removing the local MongoDB and upload volumes.
 ## Compatibility
 
 - Uses the current MongoDB database name, collections, and ObjectId strings.
-- Keeps the Java API response envelope: `{ success, message, data }`.
-- Reuses the Java API's HS256 JWT format and BCrypt password hashes. The launcher generates a fresh signing key for each run, so sign in again after switching backend processes.
+- Uses the API response envelope: `{ success, message, data }`.
+- Uses HS256 JWTs and BCrypt password hashes. The launcher generates a fresh signing key for each run, so sign in again after switching backend processes.
 - Emits structured request logs with a validated `X-Request-Id`; request/error logs omit query strings and raw error messages to avoid recording credentials or tokens.
 - Stores Admin profile data as an embedded document on the MongoDB user record and serves it through Admin-only `/api/admin/profile` endpoints.
 - Includes auth, services, provider profiles/search, service requests, quotations, bookings, reviews, complaints, audit and core admin endpoints.
@@ -142,4 +142,4 @@ removing the local MongoDB and upload volumes.
 - Payments are recorded in the `payments` MongoDB collection with statuses `PENDING`, `PAID`, `FAILED`, and `REFUNDED`. Customers start a booking checkout, confirm or report the payment-provider result, and can download a receipt after a successful payment. Customers or administrators can refund paid payments. Payment history is private to customers and assigned providers.
 - `CARD`, `MOBILE_WALLET`, and `BANK_TRANSFER` are payment methods only. HomeFix never accepts or stores card details or secrets. Set `HOMEFIX_PAYMENT_PROVIDER` to identify the external provider name (default `SIMULATED`); provider checkout and webhook integration must supply `providerPaymentId` values and should verify provider signatures before changing payment status.
 
-The root frontend proxy still points at port `8080`; keep Java running there until you have verified this API, or use the separate `8081` port for the checks above.
+The root frontend proxy points at port `8080`; use that port when running this API with the frontend, or use `8081` for the checks above.
