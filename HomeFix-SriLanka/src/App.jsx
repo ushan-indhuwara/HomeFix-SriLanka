@@ -913,7 +913,9 @@ function App() {
     if (!frame) return undefined
 
     let observer
+    let resizeFrame = 0
     let frameDocument
+    let syncHeight
     let handleFrameAction
     let handleFrameSearch
     const connectFrame = () => {
@@ -922,18 +924,32 @@ function App() {
       const requestedSection = window.location.pathname === '/' ? decodeURIComponent(window.location.hash.slice(1)) : ''
       if (requestedSection) frameDocument.getElementById(requestedSection)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
-      const syncHeight = () => {
-        const documentHeight = Math.max(
-          frameDocument.documentElement?.scrollHeight || 0,
-          frameDocument.body?.scrollHeight || 0,
-        )
-        if (documentHeight) setHomepageFrameHeight(documentHeight)
+      syncHeight = () => {
+        if (resizeFrame) cancelAnimationFrame(resizeFrame)
+        resizeFrame = requestAnimationFrame(() => {
+          resizeFrame = 0
+          const documentHeight = Math.max(
+            frameDocument.documentElement?.scrollHeight || 0,
+            frameDocument.body?.scrollHeight || 0,
+          )
+          if (documentHeight) {
+            setHomepageFrameHeight((current) => (
+              Math.abs(current - documentHeight) > 2 ? documentHeight : current
+            ))
+          }
+        })
       }
       syncHeight()
-      if (window.ResizeObserver) {
-        observer = new ResizeObserver(syncHeight)
-        observer.observe(frameDocument.documentElement)
+      if (window.MutationObserver) {
+        observer = new MutationObserver(syncHeight)
+        observer.observe(frameDocument.documentElement, {
+          attributes: true,
+          attributeFilter: ['class', 'style'],
+          childList: true,
+          subtree: true,
+        })
       }
+      frameDocument.addEventListener('load', syncHeight, true)
 
       handleFrameAction = (event) => {
         const routeLink = event.target.closest?.('a[data-route]')
@@ -994,10 +1010,15 @@ function App() {
     }
 
     frame.addEventListener('load', connectFrame)
+    const handleWindowResize = () => syncHeight?.()
+    window.addEventListener('resize', handleWindowResize)
     if (frame.contentDocument?.readyState === 'complete') connectFrame()
     return () => {
       frame.removeEventListener('load', connectFrame)
+      window.removeEventListener('resize', handleWindowResize)
       observer?.disconnect()
+      cancelAnimationFrame(resizeFrame)
+      if (frameDocument) frameDocument.removeEventListener('load', syncHeight, true)
       if (frameDocument && handleFrameAction) frameDocument.removeEventListener('click', handleFrameAction, true)
       if (frameDocument && handleFrameSearch) frameDocument.removeEventListener('submit', handleFrameSearch, true)
     }

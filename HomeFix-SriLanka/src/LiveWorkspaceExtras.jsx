@@ -6,7 +6,10 @@ const when = (value) => value ? new Date(value).toLocaleString() : '—'
 const label = (row) => row?.businessName || row?.name || row?.title || row?.description?.split?.('\n')[0] || row?.email || row?.id || 'HomeFix record'
 
 function Title({ eyebrow, title, text, action }) { return <div className="ws-page-title"><div><span className="ws-eyebrow">{eyebrow}</span><h1>{title}</h1><p>{text}</p></div>{action}</div> }
-function Button({ children, ...props }) { return <button className="ws-button" {...props}>{children}</button> }
+function Button({ children, secondary = false, className = '', ...props }) {
+  const classes = ['ws-button', secondary ? 'secondary' : '', className].filter(Boolean).join(' ')
+  return <button className={classes} {...props}>{children}</button>
+}
 function Notice({ error, info }) { return error ? <p className="ws-live-error" role="alert">{error}</p> : info ? <p className="ws-live-hint" role="status">{info}</p> : null }
 function useLoad(path) {
   const [data, setData] = useState(null); const [error, setError] = useState(''); const [busy, setBusy] = useState(true)
