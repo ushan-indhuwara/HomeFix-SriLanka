@@ -32,6 +32,22 @@ export function isWithinProviderRequestRadius(requestLocation, providerLocation)
   ) <= PROVIDER_REQUEST_RADIUS_KM;
 }
 
+function districtName(value) {
+  const input = typeof value === 'string' ? value : value?.district;
+  if (typeof input !== 'string' || !input.trim()) return '';
+  const normalized = input.trim().toLocaleLowerCase('en');
+  const exactDistrict = SRI_LANKA_DISTRICTS.find((item) => item.name.toLocaleLowerCase('en') === normalized);
+  if (exactDistrict) return exactDistrict.name.toLocaleLowerCase('en');
+  const cityDistrict = SRI_LANKA_DISTRICTS.find((item) => item.cities.some((city) => city.toLocaleLowerCase('en') === normalized));
+  return cityDistrict?.name.toLocaleLowerCase('en') || normalized;
+}
+
+export function isSameDistrict(requestLocation, providerLocation) {
+  const requestDistrict = districtName(requestLocation);
+  const providerDistrict = districtName(providerLocation);
+  return Boolean(requestDistrict && providerDistrict && requestDistrict === providerDistrict);
+}
+
 function parseCoordinates(value) {
   if (value == null) return null;
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -57,24 +73,27 @@ export function createLocationService() {
     return SRI_LANKA_DISTRICTS.map(({ name, cities }) => ({ name, cities: [...cities] }));
   }
 
+  function validateDistrict(value) {
+    const districtInput = requireText(value, 100, 'district');
+    const district = SRI_LANKA_DISTRICTS.find(
+      (item) => item.name.toLowerCase() === districtInput.toLowerCase(),
+    ) || SRI_LANKA_DISTRICTS.find((item) => item.cities.some((city) => city.toLowerCase() === districtInput.toLowerCase()));
+    if (!district) throw fail(400, 'Choose a district from the supported Sri Lanka districts');
+    return district.name;
+  }
+
   function validateLocation(body) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       throw fail(400, 'A location body is required');
     }
 
-    const districtInput = requireText(body.district, 100, 'district');
-    const district = SRI_LANKA_DISTRICTS.find(
-      (item) => item.name.toLowerCase() === districtInput.toLowerCase(),
-    );
-    if (!district) throw fail(400, 'Choose a district from the supported Sri Lanka districts');
-
     return {
-      district: district.name,
+      district: validateDistrict(body.district),
       city: requireText(body.city, 100, 'city'),
       coordinates: parseCoordinates(body.coordinates),
       source: 'MANUAL',
     };
   }
 
-  return { listDistricts, validateLocation };
+  return { listDistricts, validateDistrict, validateLocation };
 }

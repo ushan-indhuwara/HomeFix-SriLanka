@@ -3,7 +3,7 @@ import { chmod, mkdir, open, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fail } from '../utils/errors.js';
 import { MAX_UPLOAD_BYTES, UPLOAD_PURPOSES } from '../constants/uploads.js';
-import { isWithinProviderRequestRadius } from './location.service.js';
+import { isSameDistrict } from './location.service.js';
 
 const FILE_TYPES = {
   'image/jpeg': { extension: '.jpg', signature: Buffer.from([0xff, 0xd8, 0xff]) },
@@ -44,7 +44,7 @@ function hasParticipant(user, request, provider) {
       ['OPEN', 'QUOTED'].includes(request.status) &&
       Array.isArray(provider.categoryIds) &&
       provider.categoryIds.includes(request.categoryId) &&
-        isWithinProviderRequestRadius(request.location, provider.location)
+        isSameDistrict(request.location || request.area, provider.location)
     )
   );
 }

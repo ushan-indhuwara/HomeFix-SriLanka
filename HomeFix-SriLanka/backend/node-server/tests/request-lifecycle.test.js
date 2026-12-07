@@ -85,7 +85,7 @@ test('customers can save incomplete drafts, edit them, then submit into OPEN wit
   await service.updateDraft('customer-1', draft.id, {
     categoryId: 'active-category',
     description: 'Repair a leaking kitchen tap',
-    area: 'Colombo 05',
+    area: 'Colombo',
     address: '42 Park Road',
     contactPreference: 'phone',
     preferredDateTime,
@@ -135,15 +135,20 @@ test('approved providers can see matching open requests without customer private
   const outsideRadius = {
     ...request,
     _id: new ObjectId(),
+    area: 'Kandy',
     description: 'Repair a heater in Kandy',
     location: { district: 'Kandy', city: 'Kandy', coordinates: { latitude: 7.29, longitude: 80.63 }, source: 'MANUAL' },
   };
   const service = createRequestService({
     requestRepository: {
-      async listOpenMatchingProvider(categoryIds, providerCoordinates) {
+      async listOpenMatchingProvider(categoryIds, providerAreas, providerDistrict) {
         assert.deepEqual(categoryIds, provider.categoryIds);
-        assert.deepEqual(providerCoordinates, provider.location.coordinates);
-        return [request, outsideRadius];
+        assert.ok(providerAreas.includes(provider.location.district));
+        assert.equal(providerDistrict, provider.location.district);
+        return [request, outsideRadius].filter((row) => (
+          categoryIds.includes(row.categoryId) &&
+          (providerAreas.includes(row.area) || row.location?.district === providerDistrict)
+        ));
       },
     },
     serviceRepository: {},
@@ -225,7 +230,7 @@ test('quoted requests can be cancelled and active quotations are withdrawn', asy
   const created = await service.createRequest('customer-1', {
     categoryId: 'active-category',
     description: 'Repair a leaking kitchen tap',
-    area: 'Colombo 05',
+    area: 'Colombo',
     address: '42 Park Road',
     preferredDateTime: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
   });

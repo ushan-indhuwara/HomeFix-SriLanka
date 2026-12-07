@@ -1,5 +1,5 @@
 import { idOf } from '../utils/validators.js';
-import { OPEN_REQUEST_TTL_MS, PROVIDER_REQUEST_RADIUS_KM } from '../constants/marketplace.js';
+import { OPEN_REQUEST_TTL_MS } from '../constants/marketplace.js';
 
 const QUOTABLE_STATUSES = ['OPEN', 'QUOTED'];
 
@@ -94,25 +94,16 @@ export function createRequestRepository(requests) {
     listByCustomer(customerId) {
       return requests.find({ customerId: String(customerId) }).sort({ createdAt: -1 }).toArray();
     },
-    listOpenMatchingProvider(categoryIds, providerCoordinates, now = new Date()) {
-      const latitudeDelta = PROVIDER_REQUEST_RADIUS_KM / 110.574;
-      const maxAbsoluteLatitude = Math.min(89, Math.abs(providerCoordinates.latitude) + latitudeDelta);
-      const longitudeDelta = PROVIDER_REQUEST_RADIUS_KM / (
-        111.32 * Math.max(0.01, Math.cos((maxAbsoluteLatitude * Math.PI) / 180))
-      );
+    listOpenMatchingProvider(categoryIds, providerAreas, providerDistrict, now = new Date()) {
+      const areas = Array.isArray(providerAreas) ? providerAreas : [providerAreas];
       return requests
         .find({
           status: { $in: QUOTABLE_STATUSES },
           categoryId: { $in: categoryIds },
-          'location.coordinates.latitude': {
-            $gte: providerCoordinates.latitude - latitudeDelta,
-            $lte: providerCoordinates.latitude + latitudeDelta,
-          },
-          'location.coordinates.longitude': {
-            $gte: providerCoordinates.longitude - longitudeDelta,
-            $lte: providerCoordinates.longitude + longitudeDelta,
-          },
-          ...availableExpiryFilter(now),
+          $and: [
+            { $or: [{ area: { $in: areas } }, { 'location.district': providerDistrict }] },
+            availableExpiryFilter(now),
+          ],
         })
         .sort({ createdAt: -1 })
         .toArray();

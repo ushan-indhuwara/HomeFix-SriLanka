@@ -7,19 +7,19 @@ const uploadId = '507f1f77bcf86cd799439001';
 const photoUrl = `/api/uploads/${uploadId}`;
 const storedFilename = '00000000-0000-0000-0000-000000000001.jpg';
 
-function createService(providerCoordinates) {
+function createService(providerCoordinates, providerDistrict = 'Colombo') {
   const request = {
     area: 'Colombo',
     categoryId: 'plumbing',
     status: 'OPEN',
     booking: null,
-    location: { coordinates: { latitude: 6.84, longitude: 79.93 } },
+    location: { district: 'Colombo', coordinates: { latitude: 6.84, longitude: 79.93 } },
   };
   const provider = {
     _id: 'provider-profile',
     categoryIds: ['plumbing'],
     verificationStatus: 'APPROVED',
-    location: { coordinates: providerCoordinates },
+    location: { district: providerDistrict, coordinates: providerCoordinates },
   };
   let queriedPhotoUrl;
   const service = createUploadService({
@@ -52,8 +52,8 @@ function createService(providerCoordinates) {
   return { service, getQueriedPhotoUrl: () => queriedPhotoUrl };
 }
 
-test('approved providers within 50 km can view matching request photos', async () => {
-  const { service, getQueriedPhotoUrl } = createService({ latitude: 6.9, longitude: 79.9 });
+test('approved providers in the same district can view matching request photos', async () => {
+  const { service, getQueriedPhotoUrl } = createService({ latitude: 7.29, longitude: 80.63 });
   const file = await service.getFile({ _id: 'provider-user', role: 'PROVIDER' }, uploadId);
 
   assert.equal(getQueriedPhotoUrl(), photoUrl);
@@ -62,8 +62,8 @@ test('approved providers within 50 km can view matching request photos', async (
   assert.equal(file.isPrivate, true);
 });
 
-test('providers outside 50 km cannot view private request photos', async () => {
-  const { service } = createService({ latitude: 7.29, longitude: 80.63 });
+test('providers in another district cannot view private request photos', async () => {
+  const { service } = createService({ latitude: 7.29, longitude: 80.63 }, 'Kandy');
 
   await assert.rejects(
     service.getFile({ _id: 'provider-user', role: 'PROVIDER' }, uploadId),

@@ -2,7 +2,7 @@ import { fail } from '../utils/errors.js';
 import { sid } from '../utils/http.js';
 import { parseUrls, requireFutureDate, requireText } from '../utils/validators.js';
 import { OPEN_REQUEST_TTL_MS } from '../constants/marketplace.js';
-import { isWithinProviderRequestRadius } from './location.service.js';
+import { isSameDistrict } from './location.service.js';
 
 const draftFields = new Set([
   'categoryId',
@@ -73,10 +73,6 @@ export function createRequestService({
     if (body.location != null && !location) {
       throw fail(400, 'Map location validation is unavailable');
     }
-    if (location && !location.coordinates) {
-      throw fail(400, 'Choose a point on the map for the service location');
-    }
-
     const contactPreference = String(body.contactPreference || 'PHONE').toUpperCase();
     if (!['PHONE', 'EMAIL'].includes(contactPreference)) {
       throw fail(400, 'contactPreference must be PHONE or EMAIL');
@@ -85,7 +81,7 @@ export function createRequestService({
     const fields = {
       categoryId,
       description: requireText(body.description, 3000, 'description'),
-      area: location?.district || requireText(body.area, 100, 'area'),
+      area: location?.district || locationService?.validateDistrict(body.area) || requireText(body.area, 100, 'area'),
       address: location ? (optionalText(body.address, 300, 'address') || '') : requireText(body.address, 300, 'address'),
       contactPreference,
       preferredDateTime: requireFutureDate(body.preferredDateTime, 'preferredDateTime', now),
@@ -210,13 +206,15 @@ export function createRequestService({
   async function listOpenForProvider(userId) {
     const provider = await providerRepository.findApprovedByUserId(userId);
     if (!provider) throw fail(403, 'Provider profile must be approved first');
-    if (!provider.location?.coordinates) {
-      throw fail(409, 'Set your business map location in your provider profile to receive nearby requests');
+    if (!provider.location?.district) {
+      throw fail(409, 'Set your service district in your provider profile to receive requests');
     }
 
-    const list = await requestRepository.listOpenMatchingProvider(provider.categoryIds, provider.location.coordinates);
+    const district = locationService?.listDistricts().find((item) => item.name === provider.location.district);
+    const districtAliases = [provider.location.district, ...(district?.cities || [])];
+    const list = await requestRepository.listOpenMatchingProvider(provider.categoryIds, districtAliases, provider.location.district);
     return list
-      .filter((request) => isWithinProviderRequestRadius(request.location, provider.location))
+      .filter((request) => isSameDistrict(request.location || request.area, provider.location))
       .map(maskRequestForUnbookedProvider);
   }
 
@@ -236,7 +234,7 @@ export function createRequestService({
         provider.verificationStatus === 'APPROVED' &&
         ['OPEN', 'QUOTED'].includes(request.status) &&
         provider.categoryIds.includes(request.categoryId) &&
-        isWithinProviderRequestRadius(request.location, provider.location);
+        isSameDistrict(request.location || request.area, provider.location);
 
       if (!isBookedProvider && !isEligibleRequest) {
         throw fail(403, 'You cannot view this request');

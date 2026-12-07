@@ -3,6 +3,28 @@ import { sid } from '../utils/http.js';
 import { parseStringArray, parseUrls, requireText } from '../utils/validators.js';
 import { queryEnum, queryText, searchPattern } from '../utils/admin-query.js';
 
+const PROVIDER_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+function parseWeeklyAvailability(value, old = {}) {
+  if (value == null) return old.weeklyAvailability || [];
+  if (!Array.isArray(value) || value.length !== PROVIDER_DAYS.length) {
+    throw fail(400, 'weeklyAvailability must contain all seven days');
+  }
+  const seen = new Set();
+  return value.map((item) => {
+    if (!item || !PROVIDER_DAYS.includes(item.day) || seen.has(item.day) || typeof item.enabled !== 'boolean') {
+      throw fail(400, 'Each availability entry must have a unique weekday and enabled value');
+    }
+    seen.add(item.day);
+    if (typeof item.start !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(item.start) ||
+        typeof item.end !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(item.end) ||
+        (item.enabled && item.start >= item.end)) {
+      throw fail(400, `Availability hours for ${item.day} are invalid`);
+    }
+    return { day: item.day, enabled: item.enabled, start: item.start, end: item.end };
+  }).sort((a, b) => PROVIDER_DAYS.indexOf(a.day) - PROVIDER_DAYS.indexOf(b.day));
+}
+
 export function publicProvider(provider) {
   const {
     userId: _userId,
@@ -22,9 +44,7 @@ function buildProviderInput(body, userId, old = {}, locationService) {
   const now = new Date();
   const locationInput = body.location ?? old.location;
   const location = locationInput == null ? null : locationService?.validateLocation(locationInput);
-  if (!location?.coordinates) {
-    throw fail(400, 'Choose your business location on the map so nearby requests can be matched');
-  }
+  if (!location?.district) throw fail(400, 'Choose your business district');
   return {
     ...old,
     userId,
@@ -36,6 +56,7 @@ function buildProviderInput(body, userId, old = {}, locationService) {
     portfolioUrls: parseUrls(body.portfolioUrls ?? old.portfolioUrls),
     verificationEvidenceUrls: parseUrls(body.verificationEvidenceUrls ?? old.verificationEvidenceUrls),
     availabilityNote: String(body.availabilityNote ?? old.availabilityNote ?? '').slice(0, 300),
+    weeklyAvailability: parseWeeklyAvailability(body.weeklyAvailability, old),
     yearsExperience: Number(body.yearsExperience ?? old.yearsExperience ?? 0),
     indicativePriceFromLkr:
       body.indicativePriceFromLkr == null ? (old.indicativePriceFromLkr ?? null) : Number(body.indicativePriceFromLkr),
@@ -247,17 +268,17 @@ export function createProviderService({
     if (!['APPROVED', 'REJECTED', 'CHANGES_REQUESTED'].includes(status)) {
       throw fail(400, 'Invalid verification status');
     }
-    const reason = requireText(body.reason, 1000, 'reason');
+    const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 1000) : '';
     const updated = await providerRepository.updateVerification(providerId, {
       verificationStatus: status,
-      verificationDecisionReason: reason,
+      verificationDecisionReason: reason || null,
       verifiedBy: String(actorId),
       verifiedAt: new Date(),
       updatedAt: new Date(),
     });
     if (!updated) throw fail(404, 'Provider profile not found');
 
-    await auditRepository.record(actorId, `PROVIDER_${status}`, 'PROVIDER', updated._id, reason);
+    await auditRepository.record(actorId, `PROVIDER_${status}`, 'PROVIDER', updated._id, reason || null);
     const notificationCopy = status === 'APPROVED'
       ? { title: 'Service provider profile approved', message: 'Your provider profile has been approved by HomeFix and is now visible to customers.' }
       : status === 'REJECTED'

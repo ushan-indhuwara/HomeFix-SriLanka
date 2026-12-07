@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, jsonBody } from './api'
-import LocationPicker from './LocationPicker.jsx'
+import { api, fetchPrivateAsset, jsonBody } from './api'
 
 const titleCase = (value = '') => String(value).replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase())
 const when = (value) => value ? new Date(value).toLocaleString() : '—'
@@ -114,14 +113,34 @@ function Favourites({onNavigate}) {
   const state=useLoad('/favourites'); const [error,setError]=useState(''); const rows=Array.isArray(state.data)?state.data:[]
   return <><Title eyebrow="YOUR SHORTLIST" title="Favourite providers" text="Your saved providers, loaded from your HomeFix account."/><Notice error={state.error||error}/><div className="ws-live-list">{state.busy?'Loading…':rows.length?rows.map(row=>{const provider=row.provider||row;const id=provider.id||row.providerId;return <article className="ws-card ws-live-quote" key={id}><h2>{label(provider)}</h2><p>{provider.description||provider.category?.name||''}</p><span>{(provider.serviceAreas||[]).join(', ')}</span><div className="ws-form-actions"><Button onClick={()=>onNavigate(`/providers/${id}`)}>View provider</Button><Button className="ws-button secondary" onClick={async()=>{try{await api(`/favourites/${encodeURIComponent(id)}`,{method:'DELETE'});await state.reload()}catch(e){setError(e.message)}}}>Remove</Button></div></article>}):<section className="ws-card ws-live-empty">No saved providers yet.</section>}</div></>
 }
-function Notifications(){const state=useLoad('/notifications');const [error,setError]=useState('');const rows=state.data?.notifications||[];return <><Title eyebrow="ACCOUNT UPDATES" title="Notifications" text="Updates from your requests, bookings and provider verification."/><Notice error={state.error||error}/><div className="ws-live-list">{state.busy?'Loading…':rows.length?rows.map(row=><article className="ws-card ws-live-quote" key={row.id}><div className="ws-live-quote-head"><h2>{row.title}</h2><span className={`ws-pill ${row.readAt?'':'blue'}`}>{row.readAt?'Read':'New'}</span></div><p>{row.message}</p><small>{when(row.createdAt)}</small>{!row.readAt&&<div><button className="ws-link" onClick={async()=>{try{await api(`/notifications/${row.id}/read`,{method:'PATCH',body:jsonBody({})});await state.reload()}catch(e){setError(e.message)}}}>Mark as read</button></div>}</article>):<section className="ws-card ws-live-empty">You’re all caught up.</section>}</div></>}
+function Notifications(){
+  const state=useLoad('/notifications')
+  const [error,setError]=useState('')
+  const [readIds,setReadIds]=useState(()=>new Set())
+  const rows=state.data?.notifications||[]
+  useEffect(()=>{
+    if(state.busy||!state.data)return undefined
+    const unread=rows.filter(row=>!row.readAt&&!readIds.has(row.id))
+    if(!unread.length)return undefined
+    let active=true
+    Promise.allSettled(unread.map(row=>api(`/notifications/${row.id}/read`,{method:'PATCH',body:jsonBody({})}))).then(results=>{
+      if(!active)return
+      const read=unread.filter((_,index)=>results[index].status==='fulfilled').map(row=>row.id)
+      const failed=unread.length-read.length
+      if(read.length){setReadIds(current=>new Set([...current,...read]));window.dispatchEvent(new Event('homefix:notifications-changed'))}
+      if(failed)setError('Some notifications could not be marked as read. Please refresh to try again.')
+    })
+    return ()=>{active=false}
+  },[state.busy,state.data,readIds])
+  return <><Title eyebrow="ACCOUNT UPDATES" title="Notifications" text="Unread notifications are marked as read when you open this page."/><Notice error={state.error||error}/><div className="ws-live-list">{state.busy?'Loading notifications...':rows.length?rows.map(row=>{const isRead=Boolean(row.readAt)||readIds.has(row.id);return <article className="ws-card ws-live-quote" key={row.id}><div className="ws-live-quote-head"><h2>{row.title}</h2><span className={`ws-pill ${isRead?'':'blue'}`}>{isRead?'Read':'New'}</span></div><p>{row.message}</p><small>{when(row.createdAt)}</small></article>}):<section className="ws-card ws-live-empty">You are all caught up.</section>}</div></>
+}
 function CustomerSettings(){const state=useLoad('/auth/me');const [error,setError]=useState('');const [notice,setNotice]=useState('');return <><Title eyebrow="CUSTOMER ACCOUNT" title="Profile & settings" text="Manage your contact details and the saved service addresses used for future requests."/><Notice error={state.error||error} info={notice}/>{state.busy||!state.data?<section className="ws-card">Loading account…</section>:<CustomerSettingsForm key={state.data.id} user={state.data} reload={state.reload} setError={setError} setNotice={setNotice}/>}</>}
 function CustomerSettingsForm({user,reload,setError,setNotice}) {
   const [saving,setSaving]=useState(false)
   const [form,setForm]=useState({displayName:user.displayName||'',phoneNumber:user.phoneNumber||'',savedLocations:Array.isArray(user.savedLocations)?user.savedLocations.map(location=>({...location})):[]})
   const updateLocation=(index,key,value)=>setForm(current=>({...current,savedLocations:current.savedLocations.map((location,i)=>i===index?{...location,[key]:value}:location)}))
   const save=async event=>{event.preventDefault();setError('');setNotice('');setSaving(true);try{await api('/auth/me',{method:'PUT',body:jsonBody(form)});await reload();setNotice('Your profile and saved addresses were updated.')}catch(error){setError(error.message)}finally{setSaving(false)}}
-  return <form className="ws-card ws-form ws-live-form" onSubmit={save}><h2>Personal information</h2><label>Full name<input required maxLength="120" value={form.displayName} onChange={event=>setForm({...form,displayName:event.target.value})}/></label><label>Email address<input value={user.email||''} readOnly/></label><label>Mobile number<input maxLength="40" value={form.phoneNumber} onChange={event=>setForm({...form,phoneNumber:event.target.value})}/></label><div className="ws-settings-addresses"><div className="ws-card-head"><div><h2>Saved service addresses</h2><p>Reuse these locations when creating a request.</p></div><Button type="button" secondary onClick={()=>setForm(current=>({...current,savedLocations:[...current.savedLocations,{label:'',area:'',address:''}]}))}>Add address</Button></div>{form.savedLocations.length===0?<p className="ws-live-hint">No saved addresses. Add one to speed up future requests.</p>:form.savedLocations.map((location,index)=><fieldset className="ws-card ws-settings-address" key={`${index}-${location.label}`}><legend>Address {index+1}</legend><label>Label<input maxLength="40" value={location.label||''} onChange={event=>updateLocation(index,'label',event.target.value)} placeholder="Home, Apartment…"/></label><label>Area<input maxLength="100" value={location.area||''} onChange={event=>updateLocation(index,'area',event.target.value)} placeholder="Colombo 05"/></label><label>Street address<input maxLength="300" value={location.address||''} onChange={event=>updateLocation(index,'address',event.target.value)} placeholder="House number and street"/></label><button type="button" className="ws-link" onClick={()=>setForm(current=>({...current,savedLocations:current.savedLocations.filter((_,i)=>i!==index)}))}>Remove address</button></fieldset>)}</div><Button type="submit" disabled={saving}>{saving?'Saving…':'Save changes'}</Button></form>
+  return <form className="ws-card ws-form ws-live-form" onSubmit={save}><h2>Personal information</h2><label>Full name<input required maxLength="120" value={form.displayName} onChange={event=>setForm({...form,displayName:event.target.value})}/></label><label>Email address<input value={user.email||''} readOnly/></label><label>Mobile number<input maxLength="40" value={form.phoneNumber} onChange={event=>setForm({...form,phoneNumber:event.target.value})}/></label><div className="ws-settings-addresses"><div className="ws-card-head"><div><h2>Saved service addresses</h2><p>Reuse these locations when creating a request.</p></div><Button type="button" secondary onClick={()=>setForm(current=>({...current,savedLocations:[...current.savedLocations,{label:'',area:'',address:''}]}))}>Add address</Button></div>{form.savedLocations.length===0?<p className="ws-live-hint">No saved addresses. Add one to speed up future requests.</p>:form.savedLocations.map((location,index)=><fieldset className="ws-card ws-settings-address" key={`${index}-${location.label}`}><legend>Address {index+1}</legend><label>Label<input maxLength="40" value={location.label||''} onChange={event=>updateLocation(index,'label',event.target.value)} placeholder="Home, Apartment…"/></label><label>Area<input maxLength="100" value={location.area||''} onChange={event=>updateLocation(index,'area',event.target.value)} placeholder="Colombo 05"/></label><label>Street address<input maxLength="300" value={location.address||''} onChange={event=>updateLocation(index,'address',event.target.value)} placeholder="House number and street"/></label><button type="button" className="ws-link" onClick={()=>setForm(current=>({...current,savedLocations:current.savedLocations.filter((_,i)=>i!==index)}))}>Remove address</button></fieldset>)}</div><Button type="submit" disabled={saving}>{saving?'Saving…':'Save customer profile'}</Button></form>
 }
 function ComplaintForm() {
   const bookings=useLoad('/bookings/mine')
@@ -189,8 +208,9 @@ function ProviderAvailability(){
   const [notice,setNotice]=useState('')
   const [error,setError]=useState('')
   const canEdit=profile.data?.verificationStatus==='APPROVED'
+  useEffect(()=>{if(Array.isArray(profile.data?.weeklyAvailability)&&profile.data.weeklyAvailability.length===7){setDays(profile.data.weeklyAvailability);localStorage.setItem('homefix.provider.availability',JSON.stringify(profile.data.weeklyAvailability))}},[profile.data])
   const update=(index,key,value)=>setDays(current=>current.map((item,i)=>i===index?{...item,[key]:value}:item))
-  const save=async event=>{event.preventDefault();setSaving(true);setError('');setNotice('');try{localStorage.setItem('homefix.provider.availability',JSON.stringify(days));const note=days.filter(item=>item.enabled).map(item=>`${item.day.slice(0,3)} ${item.start}–${item.end}`).join(' · ').slice(0,300);if(profile.data){const {id,userId,verificationStatus,ratingAverage,reviewCount,createdAt,updatedAt,...payload}=profile.data;await api('/providers/profile',{method:'PUT',body:jsonBody({...payload,availabilityNote:note})});await profile.reload()}setNotice('Availability saved for your provider profile.')}catch(e){setError(e.message)}finally{setSaving(false)}}
+  const save=async event=>{event.preventDefault();setSaving(true);setError('');setNotice('');try{localStorage.setItem('homefix.provider.availability',JSON.stringify(days));const note=days.filter(item=>item.enabled).map(item=>`${item.day.slice(0,3)} ${item.start}–${item.end}`).join(' · ').slice(0,300);if(profile.data){const {id,userId,verificationStatus,ratingAverage,reviewCount,createdAt,updatedAt,...payload}=profile.data;await api('/providers/profile',{method:'PUT',body:jsonBody({...payload,weeklyAvailability:days,availabilityNote:note})});await profile.reload()}setNotice('Availability saved for your provider profile. Customers can now see these hours.')}catch(e){setError(e.message)}finally{setSaving(false)}}
   return <><Title eyebrow="PROVIDER WORKSPACE" title="Availability" text="Set the days and hours customers can request a visit."/><Notice error={profile.error||error} info={notice}/>{!profile.busy&&!canEdit&&<section className="ws-provider-profile-notice"><span aria-hidden="true">i</span><div><b>Availability editing is available after approval</b><p>Your current application status is {titleCase(profile.data?.verificationStatus||'NOT SUBMITTED')}.</p></div></section>}<form className="ws-card ws-provider-availability" onSubmit={save}><div className="ws-card-head"><div><h2>Weekly schedule</h2><p>Times use Sri Lanka Standard Time (UTC+5:30).</p></div><span className="ws-pill green">{days.filter(item=>item.enabled).length} days available</span></div><div className="ws-availability-days">{days.map((item,index)=><div className={`ws-availability-day ${item.enabled?'':'off'}`} key={item.day}><label><input type="checkbox" checked={item.enabled} disabled={!canEdit} onChange={event=>update(index,'enabled',event.target.checked)}/><b>{item.day}</b></label>{item.enabled?<div><input type="time" disabled={!canEdit} aria-label={`${item.day} start time`} value={item.start} onChange={event=>update(index,'start',event.target.value)}/><span>to</span><input type="time" disabled={!canEdit} aria-label={`${item.day} end time`} value={item.end} onChange={event=>update(index,'end',event.target.value)}/></div>:<span className="ws-availability-off-label">Unavailable</span>}</div>)}</div><Notice error={error} info={notice}/><div className="ws-form-actions"><button type="submit" className="ws-button" disabled={saving||profile.busy||!canEdit}>{saving?'Saving…':'Save availability'}</button></div></form><section className="ws-card ws-tip"><h2>Availability helps customers plan</h2><p>Keep your working hours up to date. Confirm the exact visit time when you send a quotation.</p></section></>
 }
 
@@ -207,7 +227,7 @@ function ProviderAccount(){
   const [notice,setNotice]=useState('')
   useEffect(()=>{if(account.data)setForm({displayName:account.data.displayName||'',phoneNumber:account.data.phoneNumber||''})},[account.data])
   const save=async event=>{event.preventDefault();setSaving(true);setError('');setNotice('');try{await api('/auth/me',{method:'PUT',body:jsonBody(form)});await account.reload();setNotice('Profile details saved.')}catch(e){setError(e.message)}finally{setSaving(false)}}
-  return <><Title eyebrow="PROVIDER ACCOUNT" title="Profile settings" text="Manage your account contact details."/><Notice error={account.error||error} info={notice}/><form className="ws-card ws-form ws-live-form" onSubmit={save}><label>Full name<input required maxLength="120" value={form.displayName} onChange={event=>setForm({...form,displayName:event.target.value})}/></label><label>Email address<input type="email" value={account.data?.email||''} readOnly/></label><label>Mobile number<input maxLength="40" value={form.phoneNumber} onChange={event=>setForm({...form,phoneNumber:event.target.value})}/></label><button className="ws-button" disabled={saving||account.busy}>{saving?'Saving…':'Save profile'}</button></form></>
+  return <><Title eyebrow="PROVIDER ACCOUNT" title="Profile settings" text="Manage your account contact details."/><Notice error={account.error||error} info={notice}/><form className="ws-card ws-form ws-live-form" onSubmit={save}><label>Full name<input required maxLength="120" value={form.displayName} onChange={event=>setForm({...form,displayName:event.target.value})}/></label><label>Email address<input type="email" value={account.data?.email||''} readOnly/></label><label>Mobile number<input maxLength="40" value={form.phoneNumber} onChange={event=>setForm({...form,phoneNumber:event.target.value})}/></label><button className="ws-button" type="submit" disabled={saving||account.busy}>{saving?'Saving…':'Save account details'}</button></form></>
 }
 function ProviderProfileForm({initial,create,services,districts,reload,setError,onSubmitted}) {
   const [form,setForm]=useState({
@@ -215,11 +235,10 @@ function ProviderProfileForm({initial,create,services,districts,reload,setError,
     description:initial.description||'',
     categoryIds:initial.categoryIds||[],
     serviceAreas:(initial.serviceAreas||[]).join(', '),
-    location:{district:initial.location?.district||'',city:initial.location?.city||'',coordinates:initial.location?.coordinates||null},
+    location:{district:initial.location?.district||'',city:initial.location?.city||''},
     yearsExperience:initial.yearsExperience||0,
     indicativePriceFromLkr:initial.indicativePriceFromLkr??'',
     indicativePriceToLkr:initial.indicativePriceToLkr??'',
-    availabilityNote:initial.availabilityNote||'',
     verificationEvidenceUrls:(initial.verificationEvidenceUrls||[]).join('\n'),
     portfolioUrls:(initial.portfolioUrls||[]).join('\n'),
   })
@@ -232,10 +251,9 @@ function ProviderProfileForm({initial,create,services,districts,reload,setError,
     setError('')
     setNotice('')
     if(!form.location.district||!form.location.city){setError('Choose your business district and city before saving.');return}
-    if(!form.location.coordinates){setError('Pin your business location on the map before saving.');return}
     const payload={...form,categoryIds:form.categoryIds,serviceAreas:form.serviceAreas.split(',').map(x=>x.trim()).filter(Boolean),yearsExperience:Number(form.yearsExperience),indicativePriceFromLkr:form.indicativePriceFromLkr===''?null:Number(form.indicativePriceFromLkr),indicativePriceToLkr:form.indicativePriceToLkr===''?null:Number(form.indicativePriceToLkr),verificationEvidenceUrls:form.verificationEvidenceUrls.split('\n').map(x=>x.trim()).filter(Boolean),portfolioUrls:form.portfolioUrls.split('\n').map(x=>x.trim()).filter(Boolean)}
     setSaving(true)
-    try{await api('/providers/profile',{method:create?'POST':'PUT',body:jsonBody(payload)});await reload();onSubmitted?.();setNotice('Application submitted. Your business pin will be used to match requests within 50 km.')}
+    try{await api('/providers/profile',{method:create?'POST':'PUT',body:jsonBody(payload)});await reload();onSubmitted?.();setNotice('Application submitted for review. Requests are matched by service and district.')}
     catch(err){setError(err.message)}finally{setSaving(false)}
   }
   return <form className="ws-card ws-form ws-live-form" onSubmit={save}>
@@ -244,15 +262,12 @@ function ProviderProfileForm({initial,create,services,districts,reload,setError,
     <label>Service categories<select multiple value={form.categoryIds.map(String)} onChange={e=>change('categoryIds',[...e.target.selectedOptions].map(o=>o.value))}>{services.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
     <label>Service areas, comma separated<input value={form.serviceAreas} onChange={e=>change('serviceAreas',e.target.value)} placeholder="Colombo, Dehiwala"/></label>
     <section className="ws-provider-map-location location-picker-field full-field" aria-labelledby="provider-map-location-title">
-      <div><strong id="provider-map-location-title">Your business location</strong><p>Providers with a matching service category and a business pin within 50 km of a customer request can see it. Your exact pin is used for matching.</p></div>
-      <label>District<select required value={form.location.district} onChange={e=>{setError('');change('location',{district:e.target.value,city:'',coordinates:null})}}><option value="">Choose a district</option>{districts.map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</select></label>
-      <label>City or town<select required disabled={!selectedDistrict} value={form.location.city} onChange={e=>{setError('');change('location',{...form.location,city:e.target.value,coordinates:null})}}><option value="">Choose a city or town</option>{selectedDistrict?.cities.map(city=><option key={city} value={city}>{city}</option>)}{form.location.city&&!selectedDistrict?.cities.includes(form.location.city)&&<option value={form.location.city}>{form.location.city}</option>}{!selectedDistrict?.cities.includes('Other')&&<option value="Other">Other / not listed</option>}</select></label>
-      <LocationPicker value={form.location.coordinates} district={form.location.district} city={form.location.city} onChange={coordinates=>{setError('');change('location',{...form.location,coordinates})}} onInvalid={setError}/>
-      <span className="location-picker-status" role="status">{form.location.coordinates?`Business pin selected: ${form.location.coordinates.latitude.toFixed(5)}, ${form.location.coordinates.longitude.toFixed(5)}`:'Choose your business pin on the map. Click to set it, drag to move around, and zoom in to refine the location.'}</span>
+      <div><strong id="provider-map-location-title">Your service district</strong><p>Customers’ requests are matched to approved providers in the same district and service category.</p></div>
+      <label>District<select required value={form.location.district} onChange={e=>{setError('');change('location',{district:e.target.value,city:''})}}><option value="">Choose a district</option>{districts.map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</select></label>
+      <label>City or town<select required disabled={!selectedDistrict} value={form.location.city} onChange={e=>{setError('');change('location',{...form.location,city:e.target.value})}}><option value="">Choose a city or town</option>{selectedDistrict?.cities.map(city=><option key={city} value={city}>{city}</option>)}{form.location.city&&!selectedDistrict?.cities.includes(form.location.city)&&<option value={form.location.city}>{form.location.city}</option>}{!selectedDistrict?.cities.includes('Other')&&<option value="Other">Other / not listed</option>}</select></label>
     </section>
     <label>Years of experience<input type="number" min="0" max="100" value={form.yearsExperience} onChange={e=>change('yearsExperience',e.target.value)}/></label>
     <div className="ws-form-two"><label>Price from (LKR)<input type="number" min="0" value={form.indicativePriceFromLkr} onChange={e=>change('indicativePriceFromLkr',e.target.value)}/></label><label>Price to (LKR)<input type="number" min="0" value={form.indicativePriceToLkr} onChange={e=>change('indicativePriceToLkr',e.target.value)}/></label></div>
-    <label>Availability note<input maxLength="300" value={form.availabilityNote} onChange={e=>change('availabilityNote',e.target.value)}/></label>
     <label>Verification evidence URLs (one per line)<textarea rows="3" value={form.verificationEvidenceUrls} onChange={e=>change('verificationEvidenceUrls',e.target.value)}/></label>
     <UploadInput endpoint="/uploads/verification-evidence" accept="image/jpeg,image/png,application/pdf" label="Upload identity or experience evidence" onUploaded={url=>change('verificationEvidenceUrls',[...new Set([...form.verificationEvidenceUrls.split(/\r?\n/).map(value=>value.trim()).filter(Boolean),url])].join('\n'))}/>
     <label>Portfolio image URLs (one per line)<textarea rows="3" value={form.portfolioUrls} onChange={e=>change('portfolioUrls',e.target.value)}/></label>
@@ -321,14 +336,16 @@ function AdminScreen({ route, onNavigate, search = '' }) {
   const viewRoute=route==='/admin/complaints/detail'?'/admin/complaints':route
   const config = configs[viewRoute] || configs['/admin/dashboard']
   const state = useLoad(config.path); const data = state.data
+  const serviceCatalog = useLoad('/services')
   const [error,setError]=useState('');const [notice,setNotice]=useState('')
+  const [selectedProviderId,setSelectedProviderId]=useState('')
   if (viewRoute === '/admin/dashboard') return <><Title eyebrow="ADMINISTRATION" title="Platform overview" text="Live HomeFix marketplace totals."/><Notice error={state.error}/>{data ? <div className="ws-stats">{Object.entries(data).map(([key,value])=><article className="ws-stat" key={key}><strong>{value}</strong><small>{titleCase(key)}</small></article>)}</div>:state.busy?'Loading…':null}</>
   const rows = Array.isArray(data) ? data : []
   const query = new URLSearchParams(search).get('search')?.trim().toLowerCase() || ''
   const visibleRows = query && viewRoute === '/admin/users' ? rows.filter((row) => JSON.stringify(row).toLowerCase().includes(query)) : rows
   const mutate = async(row, suffix, body, method='PATCH')=>{try{await api(`${config.path}/${row.id}${suffix||''}`,{method,body:jsonBody(body)});setNotice('Saved');await state.reload()}catch(e){setError(e.message)}}
   let columns
-  if(viewRoute==='/admin/providers') columns=[{key:'businessName',name:'PROVIDER'},{key:'verificationStatus',name:'STATUS',render:r=>titleCase(r.verificationStatus)},{key:'serviceAreas',name:'AREAS',render:r=>(r.serviceAreas||[]).join(', ')},{key:'actions',name:'REVIEW',render:r=><select defaultValue="" onChange={e=>{if(e.target.value){const reason=window.prompt('Reason for this verification decision');if(reason)mutate(r,'/verification',{status:e.target.value,reason},'PUT')}}}><option value="">Choose decision</option>{['APPROVED','REJECTED','CHANGES_REQUESTED'].map(x=><option key={x} value={x}>{titleCase(x)}</option>)}</select>}]
+  if(viewRoute==='/admin/providers') columns=[{key:'businessName',name:'PROVIDER'},{key:'verificationStatus',name:'STATUS',render:r=>titleCase(r.verificationStatus)},{key:'location',name:'DISTRICT',render:r=>r.location?.district||'—'},{key:'details',name:'SUBMISSION',render:r=><><button className="ws-link" onClick={()=>setSelectedProviderId(selectedProviderId===String(r.id||r._id)?'':String(r.id||r._id))}>{selectedProviderId===String(r.id||r._id)?'Hide submitted details':'Review submitted details'}</button>{selectedProviderId===String(r.id||r._id)&&<AdminProviderReviewDetails profile={r} services={serviceCatalog.data||[]} onClose={()=>setSelectedProviderId('')}/>}</>},{key:'actions',name:'DECISION',render:r=><div className="ws-admin-provider-decisions" role="group" aria-label={`Review decision for ${r.businessName}`}><button type="button" className="ws-button ws-admin-approve" onClick={()=>mutate(r,'/verification',{status:'APPROVED'},'PUT')}>Approve</button><button type="button" className="ws-button secondary ws-admin-reject" onClick={()=>mutate(r,'/verification',{status:'REJECTED'},'PUT')}>Reject</button><button type="button" className="ws-link ws-admin-request-changes" onClick={()=>mutate(r,'/verification',{status:'CHANGES_REQUESTED'},'PUT')}>Request changes</button></div>}]
   else if(viewRoute==='/admin/users') columns=[{key:'displayName',name:'USER',render:r=>r.displayName||r.email},{key:'email',name:'EMAIL'},{key:'role',name:'ROLE'},{key:'active',name:'STATUS',render:r=>r.active?'Active':'Disabled'},{key:'actions',name:'ACTION',render:r=><button className="ws-link" onClick={()=>{const reason=window.prompt('Reason for changing account access');if(reason)mutate(r,'',{active:!r.active,reason})}}>{r.active?'Disable':'Enable'} account</button>}]
   else if(viewRoute==='/admin/complaints') columns=[{key:'targetType',name:'TYPE',render:r=>titleCase(r.targetType)},{key:'reason',name:'REASON'},{key:'status',name:'STATUS',render:r=>titleCase(r.status)},{key:'createdAt',name:'OPENED',render:r=>when(r.createdAt)},{key:'details',name:'DETAILS',render:r=><button className="ws-link" onClick={()=>onNavigate(`/admin/complaints/detail?id=${encodeURIComponent(r.id)}`)}>View complaint</button>},{key:'actions',name:'RESOLVE',render:r=><select defaultValue="" onChange={e=>{if(e.target.value){const notes=window.prompt('Resolution notes');if(notes)mutate(r,'',{status:e.target.value,notes},'PUT')}}}><option value="">Choose outcome</option>{['INVESTIGATING','RESOLVED','DISMISSED'].map(x=><option key={x} value={x}>{titleCase(x)}</option>)}</select>}]
   else if(viewRoute==='/admin/reviews') columns=[{key:'rating',name:'RATING',render:r=>'★'.repeat(r.rating)},{key:'comment',name:'COMMENT'},{key:'visible',name:'VISIBILITY',render:r=>r.visible?'Visible':'Hidden'},{key:'actions',name:'ACTION',render:r=><button className="ws-link" onClick={()=>{const reason=window.prompt('Reason for moderation');if(reason)mutate(r,'/visibility',{visible:!r.visible,reason})}}>{r.visible?'Hide':'Restore'}</button>}]
@@ -336,6 +353,35 @@ function AdminScreen({ route, onNavigate, search = '' }) {
   else if(viewRoute==='/admin/bookings') columns=[{key:'id',name:'BOOKING'},{key:'description',name:'REQUEST'},{key:'area',name:'AREA'},{key:'status',name:'STATUS',render:r=>titleCase(r.status)},{key:'createdAt',name:'CREATED',render:r=>when(r.createdAt)}]
   else columns=[{key:'action',name:'ACTION'},{key:'entityType',name:'ENTITY'},{key:'entityId',name:'REFERENCE'},{key:'reason',name:'DETAILS'},{key:'createdAt',name:'TIME',render:r=>when(r.createdAt)}]
   return <><Title eyebrow="ADMINISTRATION" title={config.title} text={query&&viewRoute==='/admin/users'?`User accounts matching “${query}”.`:"Live records and role-protected moderation actions."} action={query&&viewRoute==='/admin/users'?<button className="ws-button secondary" onClick={()=>onNavigate('/admin/users')}>Clear search</button>:null}/>{viewRoute==='/admin/services'&&<ServiceCreate reload={state.reload} setError={setError}/>}<Notice error={state.error||error} info={notice}/><Records rows={visibleRows} busy={state.busy} error="" columns={columns} empty={query&&viewRoute==='/admin/users'?`No users match “${query}”.`:"No records found."}/></>
+}
+
+function AdminProviderReviewDetails({profile,services,onClose}){
+  const categories=(profile.categoryIds||[]).map(id=>services.find(item=>String(item.id)===String(id))?.name||id)
+  const portfolio=Array.isArray(profile.portfolioUrls)?profile.portfolioUrls:[]
+  const evidence=Array.isArray(profile.verificationEvidenceUrls)?profile.verificationEvidenceUrls:[]
+  return <section className="ws-card ws-admin-provider-review"><div className="ws-live-quote-head"><div><span className="ws-eyebrow">PROVIDER APPLICATION</span><h2>{profile.businessName}</h2></div><button className="ws-button secondary" onClick={onClose}>Close details</button></div>
+    <div className="ws-admin-provider-details"><div><span>Status</span><b>{titleCase(profile.verificationStatus)}</b></div><div><span>Submitted</span><b>{when(profile.createdAt)}</b></div><div><span>Service district</span><b>{[profile.location?.city,profile.location?.district].filter(Boolean).join(', ')||'Not provided'}</b></div><div><span>Service areas</span><b>{(profile.serviceAreas||[]).join(', ')||'Not provided'}</b></div><div><span>Services</span><b>{categories.join(', ')||'Not provided'}</b></div><div><span>Experience</span><b>{profile.yearsExperience??0} years</b></div><div><span>Indicative price</span><b>{profile.indicativePriceFromLkr||profile.indicativePriceToLkr?`LKR ${profile.indicativePriceFromLkr||0}–${profile.indicativePriceToLkr||'open'}`:'Not provided'}</b></div><div className="ws-admin-provider-description"><span>Business description</span><p>{profile.description||'Not provided'}</p></div>
+      <div className="ws-admin-provider-assets"><span>Portfolio ({portfolio.length})</span>{portfolio.length?portfolio.map((url,index)=><AdminProviderAsset key={`${url}-${index}`} url={url} index={index} kind="Portfolio"/>):<p>No portfolio files submitted.</p>}</div>
+      <div className="ws-admin-provider-assets"><span>Verification evidence ({evidence.length})</span>{evidence.length?evidence.map((url,index)=><AdminProviderAsset key={`${url}-${index}`} url={url} index={index} kind="Evidence"/>):<p>No verification evidence submitted.</p>}</div>
+      {profile.verificationDecisionReason&&<div className="ws-admin-provider-description"><span>Previous review details</span><p>{profile.verificationDecisionReason}</p></div>}
+    </div>
+  </section>
+}
+
+function AdminProviderAsset({url,index,kind}){
+  const [asset,setAsset]=useState(null)
+  const [error,setError]=useState('')
+  useEffect(()=>{
+    let active=true
+    let objectUrl=''
+    if(!url.startsWith('/api/uploads/'))return undefined
+    fetchPrivateAsset(url).then(blob=>{objectUrl=URL.createObjectURL(blob);if(active)setAsset({url:objectUrl,type:blob.type});else URL.revokeObjectURL(objectUrl)}).catch(err=>{if(active)setError(err.message)})
+    return()=>{active=false;if(objectUrl)URL.revokeObjectURL(objectUrl)}
+  },[url])
+  if(error)return <p className="ws-live-error">{kind} {index+1} could not be loaded: {error}</p>
+  if(url.startsWith('/api/uploads/')&&!asset)return <p className="ws-live-hint">Loading {kind.toLowerCase()} {index+1}…</p>
+  const href=url.startsWith('/api/uploads/')?asset.url:url
+  return <article className="ws-admin-provider-asset">{asset?.type.startsWith('image/')&&<img src={href} alt={`${kind} ${index+1}`}/>}<a href={href} target="_blank" rel="noreferrer" download={asset?.type==='application/pdf'?`${kind.toLowerCase()}-${index+1}.pdf`:undefined}>{asset?.type==='application/pdf'?`Download ${kind.toLowerCase()} ${index+1}`:`Open ${kind.toLowerCase()} ${index+1}`}</a></article>
 }
 
 function AdminDashboard({onNavigate}) {

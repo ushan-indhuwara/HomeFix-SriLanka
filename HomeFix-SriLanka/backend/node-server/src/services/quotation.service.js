@@ -3,7 +3,7 @@ import { fail } from '../utils/errors.js';
 import { sid } from '../utils/http.js';
 import { requireFutureDate, requireText } from '../utils/validators.js';
 import { publicBooking } from './booking.service.js';
-import { isWithinProviderRequestRadius } from './location.service.js';
+import { isSameDistrict } from './location.service.js';
 
 export function createQuotationService({
   quotationRepository,
@@ -19,7 +19,7 @@ export function createQuotationService({
       !request ||
       !provider ||
       !provider.categoryIds.includes(request.categoryId) ||
-      !isWithinProviderRequestRadius(request.location, provider.location)
+      !isSameDistrict(request.location || request.area, provider.location)
     ) {
       throw fail(403, 'This request is not available to your provider profile');
     }
