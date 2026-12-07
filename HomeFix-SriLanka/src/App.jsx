@@ -214,8 +214,6 @@ function App() {
     contactPreference: 'PHONE',
     preferredDateTime: '',
   })
-  const [requestPhotoUrls, setRequestPhotoUrls] = useState([])
-  const [uploadingPhotos, setUploadingPhotos] = useState(false)
   const [quoteModal, setQuoteModal] = useState(null)
   const [quoteForm, setQuoteForm] = useState({
     priceLkr: '',
@@ -1204,7 +1202,7 @@ function App() {
           {!filteredRequests.length ? <div className="empty-state"><strong>No requests in this category</strong><p>Create a request to find a trusted professional.</p></div> : null}
           </div>
         </section>
-      </>
+      </div>
     )
   }
 
