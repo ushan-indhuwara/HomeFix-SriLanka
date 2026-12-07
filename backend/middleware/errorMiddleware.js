@@ -1,4 +1,4 @@
-export const errorHandler = (err, req, res, next) => {
+export const errorHandler = (err, req, res, _next) => {
   const isDuplicateKeyError = err.code === 11000
   const isValidationError = err.name === 'ValidationError'
   const isCastError = err.name === 'CastError'
