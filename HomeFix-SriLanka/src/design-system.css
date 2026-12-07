@@ -134,6 +134,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* Keep the customer portal's dark blue navigation above shared shell defaults. */
 .ws-shell.ws-customer-shell .ws-sidebar { background: linear-gradient(180deg, #164b7d 0%, #0b2a4d 100%); border-right-color: #173e67; color: #fff; }
+.ws-shell.ws-customer-shell .ws-sidebar { scrollbar-width: none; -ms-overflow-style: none; }
+.ws-shell.ws-customer-shell .ws-sidebar::-webkit-scrollbar { display: none; }
 .ws-shell.ws-customer-shell .ws-brand { color: #fff; }
 .ws-shell.ws-customer-shell .ws-brand > span { background: linear-gradient(145deg, #3479c9, #1e5ba8); }
 .ws-shell.ws-customer-shell .ws-workspace-label { color: #f6c65e; }
@@ -279,6 +281,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   background: radial-gradient(ellipse at 84% 4%, #dcecffb8 0%, transparent 34%), radial-gradient(ellipse at 12% 46%, #e5f3f4a8 0%, transparent 32%), linear-gradient(135deg, #eff4fb 0%, #f6f8fc 48%, #edf3fa 100%);
 }
 .ws-shell.ws-provider-shell .ws-sidebar { border-right-color: #173e67; background: linear-gradient(180deg, #164b7d 0%, #0b2a4d 100%); color: #fff; }
+.ws-shell.ws-provider-shell .ws-sidebar { scrollbar-width: none; -ms-overflow-style: none; }
+.ws-shell.ws-provider-shell .ws-sidebar::-webkit-scrollbar { display: none; }
 .ws-shell.ws-provider-shell .ws-brand { color: #fff; }
 .ws-shell.ws-provider-shell .ws-brand>span { border: 1px solid #ffffff38; background: linear-gradient(145deg, #3479c9, #1e5ba8); box-shadow: 0 6px 14px #041b3138; }
 .ws-shell.ws-provider-shell .ws-brand>span img { filter: brightness(0) invert(1); }
