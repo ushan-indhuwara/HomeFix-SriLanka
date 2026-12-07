@@ -1,17 +1,60 @@
-name: CI
+name: HomeFix CI
 
 on:
   push:
-    branches: [main, Front_end(Thushan)]
+    branches:
+      - main
+      - "Front_end(Thushan)"
+      - database
   pull_request:
-    branches: [main, Front_end(Thushan)]
+    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
-  frontend:
-    name: Frontend build and lint
+  root-frontend:
+    name: Root frontend build and lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Lint frontend
+        run: npm run lint
+      - name: Build frontend
+        run: npm run build
+
+  root-backend:
+    name: Root backend tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install backend dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run backend tests
+        run: npm test
+
+  nested-frontend:
+    name: Nested frontend build and lint
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -32,8 +75,8 @@ jobs:
       - name: Build frontend
         run: npm run build
 
-  backend:
-    name: Backend tests
+  nested-backend:
+    name: Nested backend tests
     runs-on: ubuntu-latest
     defaults:
       run:
