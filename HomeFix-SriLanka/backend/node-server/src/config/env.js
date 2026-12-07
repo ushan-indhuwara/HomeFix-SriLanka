@@ -31,7 +31,17 @@ export function loadConfig(env = process.env) {
     throw new Error('HOMEFIX_ADMIN_PASSWORD must be at least 12 characters.');
   }
 
+  const smtpUrl = env.HOMEFIX_SMTP_URL?.trim();
+  const mailFrom = env.HOMEFIX_MAIL_FROM?.trim();
+  if (Boolean(smtpUrl) !== Boolean(mailFrom)) {
+    throw new Error('Set HOMEFIX_SMTP_URL and HOMEFIX_MAIL_FROM together.');
+  }
+  if (smtpUrl && !/^smtps?:\/\//i.test(smtpUrl)) {
+    throw new Error('HOMEFIX_SMTP_URL must use smtp or smtps.');
+  }
+
   return {
+    resetMail: smtpUrl ? { smtpUrl, from: mailFrom } : null,
     port,
     mongodbUri: env.MONGODB_URI,
     dbName,

@@ -4,6 +4,7 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
+import { createPasswordResetEmailService } from '../src/services/password-reset-email.service.js';
 import { createApp } from '../src/app.js';
 
 function createFakeRepositories() {
@@ -249,7 +250,7 @@ function createFakeRepositories() {
   };
 }
 
-async function startTestServer(rateLimitOptions, uploadDirectory) {
+async function startTestServer(rateLimitOptions, uploadDirectory, resetEmailService) {
   const logs = [];
   const errorLogs = [];
   const fake = createFakeRepositories();
@@ -278,10 +279,11 @@ async function startTestServer(rateLimitOptions, uploadDirectory) {
       jwtKey: Buffer.alloc(32, 5),
       jwtTtlSeconds: 3600,
       frontendOrigin: 'http://localhost:5173',
-      exposeDevResetToken: true,
+      exposeDevResetToken: !resetEmailService,
       uploadDirectory,
     },
     repositories: fake.repositories,
+    resetEmailService,
     ping: async () => ({ ok: 1 }),
     logFn: (entry) => logs.push(entry),
     logError: (entry) => errorLogs.push(entry),
@@ -1025,4 +1027,47 @@ test('Admin search routes cover providers, requests, bookings, complaints, revie
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('password recovery sends a usable link only to a registered account', async (t) => {
+  const inbox = [];
+  const frontendOrigin = 'http://localhost:5173';
+  const resetEmailService = createPasswordResetEmailService({
+    transport: { async sendMail(message) { inbox.push(message); } },
+    from: 'homefix@example.test',
+    frontendOrigin,
+  });
+  const { server, baseUrl } = await startTestServer(undefined, undefined, resetEmailService);
+  t.after(() => server.close());
+  async function post(endpoint, body) {
+    return fetch(`${baseUrl}/api/auth/${endpoint}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  const unknown = await post('forgot-password', { email: 'unknown@example.test' });
+  assert.equal(unknown.status, 200);
+  const publicResponse = await unknown.json();
+  assert.equal(publicResponse.data, null);
+  assert.equal(inbox.length, 0);
+
+  const email = 'admin@homefix.lk';
+  const known = await post('forgot-password', { email });
+  assert.equal(known.status, 200);
+  assert.deepEqual(await known.json(), publicResponse);
+  assert.equal(inbox.length, 1);
+  assert.equal(inbox[0].to, email);
+  const link = new URL(inbox[0].text.match(/https?:\/\/\S+/)[0]);
+  assert.equal(link.origin, frontendOrigin);
+  assert.equal(link.pathname, '/reset-password');
+
+  const password = 'NewPasswordForTest123';
+  const token = link.searchParams.get('token');
+  assert.ok(token);
+  const reset = await post('reset-password', { token, newPassword: password });
+  assert.equal(reset.status, 200);
+  const login = await post('login', { email, password });
+  assert.equal(login.status, 200);
 });

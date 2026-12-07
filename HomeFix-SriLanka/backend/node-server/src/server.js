@@ -1,4 +1,6 @@
 import 'dotenv/config';
+import nodemailer from 'nodemailer';
+import { createPasswordResetEmailService } from './services/password-reset-email.service.js';
 import { loadConfig } from './config/env.js';
 import { connectDatabase } from './db/mongo.js';
 import { buildRepositories, createApp } from './app.js';
@@ -11,6 +13,11 @@ const repositories = buildRepositories(db.collections, db.client);
 const { app, services } = createApp({
   config,
   repositories,
+  resetEmailService: config.resetMail && createPasswordResetEmailService({
+    transport: nodemailer.createTransport(config.resetMail.smtpUrl),
+    from: config.resetMail.from,
+    frontendOrigin: config.frontendOrigin,
+  }),
   ping: db.ping,
 });
 

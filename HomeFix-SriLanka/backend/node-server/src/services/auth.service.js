@@ -21,6 +21,8 @@ export function createAuthService({
   jwtKey,
   jwtTtlSeconds,
   exposeDevResetToken = false,
+  resetEmailService,
+  logError = (entry) => console.error(JSON.stringify(entry)),
 }) {
   function tokenFor(user) {
     const accessToken = jwt.sign({ roles: [user.role] }, jwtKey, {
@@ -139,6 +141,14 @@ export function createAuthService({
     });
 
     await auditRepository.record(user._id, 'PASSWORD_RESET_REQUESTED', 'USER', user._id);
+
+    if (resetEmailService) {
+      try {
+        await resetEmailService.sendResetEmail(user.email, rawToken);
+      } catch {
+        logError({ event: 'PASSWORD_RESET_EMAIL_FAILED' });
+      }
+    }
 
     if (exposeDevResetToken) {
       return { requested: true, resetToken: rawToken, expiresAt };

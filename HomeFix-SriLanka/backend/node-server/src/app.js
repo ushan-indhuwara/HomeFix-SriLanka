@@ -81,6 +81,7 @@ export function createApp({
   logFn,
   logError,
   rateLimitOptions,
+  resetEmailService,
 }) {
   const notificationService = createNotificationService({
     notificationRepository: repositories.notificationRepository,
@@ -95,6 +96,8 @@ export function createApp({
     jwtKey: config.jwtKey,
     jwtTtlSeconds: config.jwtTtlSeconds,
     exposeDevResetToken: Boolean(config.exposeDevResetToken),
+    resetEmailService,
+    logError,
   });
   const serviceCategoryService = createServiceCategoryService({
     serviceRepository: repositories.serviceRepository,
