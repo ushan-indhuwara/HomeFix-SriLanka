@@ -1,0 +1,30 @@
+{
+  "name": "homefix-node-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "HomeFix Sri Lanka REST API using Node.js, Express, and MongoDB",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "bootstrap:admin": "node src/scripts/bootstrap-admin.js",
+    "seed:demo": "node src/scripts/seed-demo-data.js",
+    "seed:test-accounts": "node src/scripts/seed-test-accounts.js",
+    "performance:test": "node src/scripts/performance-test.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "busboy": "^1.6.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^5.2.1",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongodb": "^6.20.0",
+    "nodemailer": "^10.6.4"
+  }
+}

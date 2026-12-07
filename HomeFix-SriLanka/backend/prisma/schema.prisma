@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CLIENT
+  WORKER
+  HOME_OWNER
+  ADMIN
+}
+
+enum Gender {
+  FEMALE
+  MALE
+  NON_BINARY
+  PREFER_NOT_TO_SAY
+}
+
+enum AvailabilityStatus {
+  AVAILABLE
+  BUSY
+  UNAVAILABLE
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum WorkerProfileStatus {
+  ACTIVE
+  INACTIVE
+  DEACTIVATED
+}
+
+enum RateUnit {
+  HOURLY
+  PER_SERVICE
+}
+
+model User {
+  id            String         @id @default(uuid()) @db.Uuid
+  email         String         @unique @db.VarChar(254)
+  role          UserRole
+  workerProfile WorkerProfile?
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
+}
+
+model WorkerProfile {
+  workerId                Int                     @id @default(autoincrement())
+  userId                  String                  @unique @db.Uuid
+  user                    User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  fullName                String                  @db.VarChar(120)
+  profilePhotoUrl         String?                 @db.VarChar(2048)
+  phoneNumber             String                  @unique @db.VarChar(16)
+  email                   String                  @db.VarChar(254)
+  nic                     String                  @unique @db.VarChar(12)
+  dateOfBirth             DateTime                @db.Date
+  gender                  Gender
+  address                 String                  @db.VarChar(300)
+  city                    String                  @db.VarChar(100)
+  district                String                  @db.VarChar(100)
+  skills                  String[]                @default([])
+  yearsOfExperience       Int
+  professionalDescription String                  @db.VarChar(2000)
+  rateAmount              Decimal                 @db.Decimal(10, 2)
+  rateUnit                RateUnit                @default(HOURLY)
+  availabilityStatus      AvailabilityStatus      @default(AVAILABLE)
+  verificationStatus      VerificationStatus      @default(PENDING)
+  profileStatus           WorkerProfileStatus     @default(ACTIVE)
+  rating                  Decimal                 @default(0) @db.Decimal(2, 1)
+  totalReviews            Int                     @default(0)
+  createdAt               DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime                @updatedAt @db.Timestamptz(3)
+  serviceCategories       WorkerServiceCategory[]
+
+  @@index([city, district, availabilityStatus])
+  @@index([verificationStatus, profileStatus])
+}
+
+model ServiceCategory {
+  serviceCategoryId Int                     @id @default(autoincrement())
+  name              String                  @unique @db.VarChar(80)
+  slug              String                  @unique @db.VarChar(80)
+  isActive          Boolean                 @default(true)
+  createdAt         DateTime                @default(now()) @db.Timestamptz(3)
+  workerProfiles    WorkerServiceCategory[]
+}
+
+model WorkerServiceCategory {
+  workerId          Int
+  serviceCategoryId Int
+  isPrimary         Boolean         @default(false)
+  worker            WorkerProfile   @relation(fields: [workerId], references: [workerId], onDelete: Cascade)
+  serviceCategory   ServiceCategory @relation(fields: [serviceCategoryId], references: [serviceCategoryId], onDelete: Restrict)
+
+  @@id([workerId, serviceCategoryId])
+  @@index([serviceCategoryId, workerId])
+}

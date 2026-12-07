@@ -1,0 +1,3 @@
+export const OPEN_REQUEST_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const MARKETPLACE_EXPIRY_INTERVAL_MS = 5 * 60 * 1000;
+export const PROVIDER_REQUEST_RADIUS_KM = 50;

@@ -1,0 +1,10 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="&#226;&#134;&#146; Customer / Notifications">
+<rect width="40" height="40" rx="20" fill="#F4F6FA"/>
+<g id="icon/bell">
+<path id="Vector" d="M15 23.3333V19.1667C15 17.8406 15.5268 16.5688 16.4645 15.6311C17.4021 14.6935 18.6739 14.1667 20 14.1667C21.3261 14.1667 22.5979 14.6935 23.5355 15.6311C24.4732 16.5688 25 17.8406 25 19.1667V23.3333L26.6667 25H13.3333L15 23.3333Z" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round" stroke="#475569"/>
+<path id="Vector_2" d="M18.3333 27.5H21.6667" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round" stroke="#475569"/>
+</g>
+<circle id="Ellipse" cx="28.5" cy="12.5" r="3.5" fill="#B91C1C" stroke-width="2" stroke="white"/>
+</g>
+</svg>
