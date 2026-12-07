@@ -197,8 +197,9 @@ button{font-family:inherit;cursor:pointer}
       <div class="wrap">
         <div class="mb-10 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <span class="text-[12px] font-bold uppercase tracking-[0.14em] text-[var(--md-primary)]">Made for your home</span>
+            <span class="text-[12px] font-bold uppercase tracking-[0.14em] text-[var(--md-primary)]">Real marketplace profiles</span>
             <h2 id="provTitle" class="mt-2 text-[28px] font-extrabold leading-[1.15] tracking-tight sm:text-[36px]">Top-rated professionals near you</h2>
+            <p class="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--md-on-surface-variant)]">Ranked by customer ratings from completed jobs. Sample listings and reviews are clearly marked as demos.</p>
           </div>
           <button class="rounded-full border border-[var(--md-outline)] px-5 py-2.5 text-sm font-semibold text-[var(--md-primary)] transition hover:bg-[var(--md-primary-container)]">Browse all providers</button>
         </div>
@@ -296,12 +297,7 @@ button{font-family:inherit;cursor:pointer}
     { icon: 'circle-check', t: 'Book & track', d: 'Select one quote, then follow status from Scheduled to Completed.' },
     { icon: 'star', t: 'Review', d: 'After completion, rate the provider to help others decide.' }
   ];
-  var PROVIDERS = [
-    { ini: 'NP', name: 'Nimal Perera Electricals', trade: 'Electrical • Wiring • Repairs', cat: 'Electrical', rating: 4.8, reviews: 120, area: 'Colombo, Kandy', price: 2500, tone: '#1e5ba8' },
-    { ini: 'KP', name: 'Kesun Plumbing Services', trade: 'Plumbing • Leak repair', cat: 'Plumbing', rating: 4.7, reviews: 84, area: 'Nugegoda, Maharagama', price: 2000, tone: '#0f3d6e' },
-    { ini: 'CA', name: 'CoolAir Technicians', trade: 'AC install & service', cat: 'AC install & repair', rating: 4.9, reviews: 92, area: 'Colombo 05', price: 3500, tone: '#0b2a4d' },
-    { ini: 'LC', name: 'Lanka Clean Pro', trade: 'Home & office cleaning', cat: 'Cleaning', rating: 4.5, reviews: 152, area: 'Galle, Matara', price: 4000, tone: '#37415c' }
-  ];
+  var PROVIDERS = [];
   var STORIES = [
     { q: 'I compared three itemised quotes in one evening and the electrician arrived exactly when promised.', n: 'Ishara W.', pl: 'Colombo 05', s: 'Electrical repair' },
     { q: 'Knowing the plumber was admin-verified made it easy to let him in. Clear price, no surprises.', n: 'Dilshan P.', pl: 'Nugegoda', s: 'Leak repair' },
@@ -322,6 +318,7 @@ button{font-family:inherit;cursor:pointer}
   var state = { service: '', saved: [] };
   var $ = function (id) { return document.getElementById(id); };
   function icons() { if (window.lucide) window.lucide.createIcons(); }
+  function escapeHtml(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]; }); }
 
   function renderNav() {
     var targets = ['#main', '#services', '#how', '#providers', '#contact'];
@@ -372,24 +369,31 @@ button{font-family:inherit;cursor:pointer}
     }).join('');
   }
   function renderProviders() {
-    var list = PROVIDERS.filter(function (p) { return !state.service || p.cat === state.service; });
+    var aliases = { 'AC install & repair': ['air conditioning', 'ac'], Cleaning: ['cleaning'], Electrical: ['electrical'], Plumbing: ['plumbing'] };
+    var serviceMatch = aliases[state.service] || (state.service ? [state.service.toLowerCase()] : []);
+    var list = PROVIDERS.filter(function (p) { return !serviceMatch.length || serviceMatch.some(function (term) { return p.cat.toLowerCase().includes(term); }); }).slice(0, 4);
     $('provTitle').textContent = state.service ? state.service + ' professionals' : 'Top-rated professionals near you';
     if (!list.length) {
-      $('providerGrid').innerHTML = '<div class="col-span-full rounded-[24px] border border-dashed border-[var(--md-outline)] p-10 text-center text-[var(--md-on-surface-variant)]"><strong class="block text-[var(--md-on-surface)]">No professionals match this service yet.</strong>Pick another category or choose All services.</div>';
+      $('providerGrid').innerHTML = '<div class="col-span-full rounded-[24px] border border-dashed border-[var(--md-outline)] p-8 text-center text-[var(--md-on-surface-variant)]"><strong class="block text-[var(--md-on-surface)]">No demo listings are available for this category.</strong>Browse current professionals to see providers available in the marketplace.<a href="/search" data-route="/search" class="mt-4 inline-flex text-[var(--md-primary)]">Browse professionals →</a></div>';
       return;
     }
     $('providerGrid').innerHTML = list.map(function (p) {
-      var saved = state.saved.indexOf(p.name) > -1;
+      var saved = state.saved.indexOf(p.id) > -1;
+      var name = escapeHtml(p.name);
+      var id = encodeURIComponent(p.id);
+      var price = Number(p.price || 0).toLocaleString('en-US');
+      var initials = escapeHtml(p.name.split(/\s+/).slice(0, 2).map(function (part) { return part.charAt(0); }).join('').toUpperCase());
       return '<article class="flex min-w-0 flex-col justify-between rounded-[28px] border border-[var(--md-outline-variant)] bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#a9c3e3] hover:shadow-lg"><div>' +
-        '<div class="flex items-start justify-between"><span class="grid h-14 w-14 place-items-center rounded-2xl text-lg font-extrabold text-white" style="background:' + p.tone + '">' + p.ini + '</span>' +
-        '<button data-save="' + p.name + '" aria-pressed="' + saved + '" aria-label="Save ' + p.name + '" class="rounded-full p-2 text-[var(--md-on-surface-variant)] transition hover:bg-[var(--md-primary-container)] hover:text-[var(--md-primary)]"><i data-lucide="heart" class="h-5 w-5' + (saved ? ' fill-[#0f3d6e] text-[#0f3d6e]' : '') + '"></i></button></div>' +
-        '<h3 class="mt-4 font-bold leading-tight tracking-tight">' + p.name + '</h3>' +
-        '<p class="mt-1 text-xs text-[var(--md-on-surface-variant)]">' + p.trade + '</p>' +
-        '<div class="mt-4 flex items-center gap-1.5 text-sm font-bold"><i data-lucide="star" class="h-4 w-4 fill-amber-400 text-amber-400"></i> ' + p.rating + '<span class="text-xs font-normal text-[var(--md-on-surface-variant)]">(' + p.reviews + ' reviews)</span></div>' +
-        '<div class="mt-2 flex items-center gap-1.5 text-xs text-[var(--md-on-surface-variant)]"><i data-lucide="map-pin" class="h-3.5 w-3.5 shrink-0"></i> ' + p.area + '</div>' +
+        '<div class="flex items-start justify-between"><span class="grid h-14 w-14 place-items-center rounded-2xl bg-[var(--md-secondary)] text-lg font-extrabold text-white">' + initials + '</span>' +
+        '<button data-save="' + escapeHtml(p.id) + '" aria-pressed="' + saved + '" aria-label="Save ' + name + '" class="rounded-full p-2 text-[var(--md-on-surface-variant)] transition hover:bg-[var(--md-primary-container)] hover:text-[var(--md-primary)]"><i data-lucide="heart" class="h-5 w-5' + (saved ? ' fill-[#0f3d6e] text-[#0f3d6e]' : '') + '"></i></button></div>' +
+        '<span class="mt-4 inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold text-blue-700">Demo profile</span>' +
+        '<h3 class="mt-3 font-bold leading-tight tracking-tight">' + name + '</h3>' +
+        '<p class="mt-1 text-xs text-[var(--md-on-surface-variant)]">' + escapeHtml(p.cat) + ' · ' + Number(p.experience || 0) + ' years experience</p>' +
+        '<div class="mt-4 flex items-center gap-1.5 text-sm font-bold"><i data-lucide="star" class="h-4 w-4 fill-amber-400 text-amber-400"></i> ' + Number(p.rating || 0).toFixed(1) + '<span class="text-xs font-normal text-[var(--md-on-surface-variant)]">(' + Number(p.reviews || 0) + ' demo reviews)</span></div>' +
+        '<div class="mt-2 flex items-center gap-1.5 text-xs text-[var(--md-on-surface-variant)]"><i data-lucide="map-pin" class="h-3.5 w-3.5 shrink-0"></i> ' + escapeHtml(p.area) + '</div>' +
         '<div class="mt-5 flex items-center justify-between border-t border-[var(--md-outline-variant)] pt-4"><span class="flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700"><i data-lucide="circle-check" class="h-3.5 w-3.5"></i> Verified</span>' +
-        '<span class="text-right"><span class="block text-[10px] font-semibold uppercase tracking-wider text-[var(--md-on-surface-variant)]">From</span><span class="text-sm font-extrabold" style="font-variant-numeric:tabular-nums">Rs. ' + p.price.toLocaleString('en-US') + '</span></span></div></div>' +
-        '<button class="mt-5 inline-flex w-full items-center justify-between rounded-full bg-[var(--md-secondary-container)] px-5 py-3 text-sm font-semibold text-[var(--md-on-secondary-container)] transition hover:shadow-md hover:brightness-95">View profile <i data-lucide="arrow-right" class="h-4 w-4"></i></button></article>';
+        '<span class="text-right"><span class="block text-[10px] font-semibold uppercase tracking-wider text-[var(--md-on-surface-variant)]">From</span><span class="text-sm font-extrabold" style="font-variant-numeric:tabular-nums">LKR ' + price + '</span></span></div></div>' +
+        '<a href="/providers/' + id + '" data-route="/providers/' + id + '" class="mt-5 inline-flex w-full items-center justify-between rounded-full bg-[var(--md-secondary-container)] px-5 py-3 text-sm font-semibold text-[var(--md-on-secondary-container)] transition hover:shadow-md hover:brightness-95">View full profile <i data-lucide="arrow-right" class="h-4 w-4"></i></a></article>';
     }).join('');
   }
   function renderStories() {
@@ -430,6 +434,30 @@ button{font-family:inherit;cursor:pointer}
   renderNav(); renderSelect(); renderChips(); renderStats();
   renderServices(); renderSteps(); renderProviders(); renderStories(); renderVerified(); renderFooter();
   icons();
+
+  fetch('/api/providers?sort=rating&order=desc').then(function (response) {
+    if (!response.ok) throw new Error('Could not load demo professionals.');
+    return response.json();
+  }).then(function (payload) {
+    var rows = Array.isArray(payload.data) ? payload.data : [];
+    PROVIDERS = rows.map(function (provider) {
+      return {
+        id: String(provider.id || provider._id),
+        name: provider.businessName || provider.name || 'Home service professional',
+        cat: provider.categoryName || provider.category && provider.category.name || 'Home services',
+        rating: Number(provider.ratingAverage || 0),
+        reviews: Number(provider.reviewCount || 0),
+        area: Array.isArray(provider.serviceAreas) ? provider.serviceAreas.join(', ') : '',
+        price: Number(provider.indicativePriceFromLkr || 0),
+        experience: Number(provider.yearsExperience || 0)
+      };
+    });
+    renderProviders(); icons();
+  }).catch(function () {
+    PROVIDERS = [];
+    renderProviders();
+    $('providerGrid').setAttribute('role', 'status');
+  });
 
   document.addEventListener('click', function (e) {
     var sectionLink = e.target.closest ? e.target.closest('#mobileNav a[href^="#"]') : null;

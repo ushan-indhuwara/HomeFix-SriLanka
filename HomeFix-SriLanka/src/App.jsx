@@ -53,6 +53,7 @@ function toPublicProvider(provider, index = 0) {
     priceValue: provider.indicativePriceFromLkr == null ? null : Number(provider.indicativePriceFromLkr),
     rating: Number(provider.ratingAverage || 0),
     reviews: Number(provider.reviewCount || 0),
+    serviceNames: Array.isArray(provider.serviceNames) ? provider.serviceNames : [],
     area: Array.isArray(provider.serviceAreas) && provider.serviceAreas.length ? provider.serviceAreas.join(', ') : 'Sri Lanka',
     description: provider.description || '',
     yearsExperience: provider.yearsExperience,

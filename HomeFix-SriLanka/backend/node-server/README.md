@@ -62,7 +62,23 @@ $env:HOMEFIX_ALLOW_MAIN_DATABASE_TEST_SEED = 'true'
 npm run seed:test-accounts
 ```
 
-The OpenAPI 3 specification is in [`openapi.json`](./openapi.json).
+
+To populate a clearly isolated demo marketplace for the homepage and dashboard, use
+`homefix_demo` (the seed script refuses to write to any other database):
+
+```powershell
+$env:MONGODB_DB_NAME = 'homefix_demo'
+npm run seed:demo
+```
+
+The seed is repeatable and creates three demo customers, four approved demo
+professionals, eight open customer requests, and twelve completed demo bookings
+with sample reviews. Demo reviews and profiles are labeled in the UI. Demo
+accounts use `HomeFixDemo!2026`; customers are `demo.customer@example.test`,
+`demo.customer2@example.test`, and `demo.customer3@example.test`. Provider
+accounts are `demo.electrician@example.test`, `demo.plumber@example.test`,
+`demo.ac@example.test`, and `demo.cleaner@example.test`.
+The OpenAPI 3 specification is in [openapi.json](./openapi.json).
 
 ## Local Docker and performance check
 
