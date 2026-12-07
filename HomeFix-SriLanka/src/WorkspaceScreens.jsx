@@ -63,10 +63,13 @@ export default function WorkspaceScreens({ route, search = '', user, onNavigate,
   const links = navGroups[role]
   useEffect(() => {
     let active = true
-    api('/notifications').then((result) => {
+    const refreshUnread = () => api('/notifications').then((result) => {
       if (active) setUnreadNotifications((result?.notifications || []).filter((item) => !item.readAt).length)
     }).catch(() => {})
-    return () => { active = false }
+    const onNotificationsChanged = () => refreshUnread()
+    window.addEventListener('homefix:notifications-changed', onNotificationsChanged)
+    refreshUnread()
+    return () => { active = false; window.removeEventListener('homefix:notifications-changed', onNotificationsChanged) }
   }, [role])
   const nestedNavigation = {
     customer: { '/customer/request-submitted': '/customer/requests', '/customer/compare': '/customer/quotes', '/customer/confirm': '/customer/quotes', '/customer/booking': '/customer/bookings', '/customer/report': null, '/customer/review': null },
@@ -144,7 +147,7 @@ export default function WorkspaceScreens({ route, search = '', user, onNavigate,
 
   return <div className={`ws-shell ws-${role}-shell`}>
     <aside className="ws-sidebar"><a className="ws-brand" href="/" onClick={(e) => { e.preventDefault(); nav('/') }}><span><img src="/figma-77e75.svg" alt="" /></span><b>HomeFix</b></a><div className="ws-workspace-label">{role === 'admin' ? 'ADMIN CONSOLE' : role === 'provider' ? 'PROVIDER WORKSPACE' : 'CUSTOMER PORTAL'}</div><nav>{links.map(([label, path]) => <a key={path} href={path} className={activePath === path ? 'active' : ''} aria-current={activePath === path ? 'page' : undefined} onClick={(e) => { e.preventDefault(); nav(path) }}><span>{workspaceNavIcon(label)}</span>{label}</a>)}</nav><div className="ws-sidebar-spacer"/><div className="ws-side-user"><span>{initials}</span><div><b>{displayName}</b><small>{roleLabel}</small></div></div><button className="ws-sidebar-logout" onClick={onLogout}><img src="/figma-064dd.svg" alt=""/>Log out</button></aside>
-    <main className="ws-main"><header className="ws-topbar">{role !== 'admin' ? <div className="ws-workspace-top-context"><span>{role === 'provider' ? 'PROVIDER WORKSPACE' : 'CUSTOMER PORTAL'}</span><b>{role === 'provider' ? 'Manage your services and opportunities' : 'Your home services at a glance'}</b></div> : <label className="ws-global-search"><span aria-hidden="true">⌕</span><input placeholder="Search users…" aria-label="Search users" onKeyDown={runGlobalSearch}/></label>}<div className="ws-top-actions"><div className="ws-language-toggle"><button className="selected">EN</button><button type="button" disabled aria-label="Sinhala coming soon">SI</button></div><button className="ws-notification-button" type="button" aria-label={unreadNotifications ? `Notifications, ${unreadNotifications} unread` : 'Notifications'} onClick={() => nav(`/${role}/notifications`)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{unreadNotifications>0&&<span>{unreadNotifications>9?'9+':unreadNotifications}</span>}</button><span className="ws-top-avatar">{initials}</span><div className="ws-top-user"><b>{displayName}</b><small>{roleLabel}</small></div></div></header><div className="ws-content">{page()}</div></main>
+    <main className="ws-main"><header className="ws-topbar">{role !== 'admin' ? <div className="ws-workspace-top-context"><span>{role === 'provider' ? 'PROVIDER WORKSPACE' : 'CUSTOMER PORTAL'}</span><b>{role === 'provider' ? 'Manage your services and opportunities' : 'Your home services at a glance'}</b></div> : <label className="ws-global-search"><span aria-hidden="true">⌕</span><input placeholder="Search users…" aria-label="Search users" onKeyDown={runGlobalSearch}/></label>}<div className="ws-top-actions"><div className="ws-language-toggle" aria-label="Language"><button className="selected" type="button">EN</button></div><button className="ws-notification-button" type="button" aria-label={unreadNotifications ? `Notifications, ${unreadNotifications} unread` : 'Notifications'} onClick={() => nav(`/${role}/notifications`)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{unreadNotifications>0&&<span>{unreadNotifications>9?'9+':unreadNotifications}</span>}</button><span className="ws-top-avatar">{initials}</span><div className="ws-top-user"><b>{displayName}</b><small>{roleLabel}</small></div></div></header><div className="ws-content">{page()}</div></main>
     {notice && <div className="ws-toast" role="status">✓ &nbsp;{notice}</div>}
   </div>
 }

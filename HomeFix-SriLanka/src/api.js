@@ -32,6 +32,7 @@ export async function api(path, options = {}) {
   try {
     response = await fetch(`${API_BASE}/api${path}`, {
       ...options,
+      cache: 'no-store',
       headers: {
         ...(options.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
         ...(session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {}),
@@ -56,6 +57,31 @@ export async function api(path, options = {}) {
     throw new ApiError(body.message || 'The request could not be completed.', response.status, fields)
   }
   return body.data
+}
+
+export async function fetchPrivateAsset(path) {
+  const session = readSession()
+  let response
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      cache: 'no-store',
+      headers: session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {},
+    })
+  } catch {
+    throw new ApiError('Could not reach HomeFix. Check that the backend is running.', 0)
+  }
+
+  if (!response.ok) {
+    let body
+    try {
+      body = await response.json()
+    } catch {
+      body = null
+    }
+    throw new ApiError(body?.message || `HomeFix could not load this file (HTTP ${response.status}).`, response.status)
+  }
+
+  return response.blob()
 }
 
 export function jsonBody(value) {

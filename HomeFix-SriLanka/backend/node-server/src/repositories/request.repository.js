@@ -94,13 +94,16 @@ export function createRequestRepository(requests) {
     listByCustomer(customerId) {
       return requests.find({ customerId: String(customerId) }).sort({ createdAt: -1 }).toArray();
     },
-    listOpenMatchingProvider(categoryIds, serviceAreas, now = new Date()) {
+    listOpenMatchingProvider(categoryIds, providerAreas, providerDistrict, now = new Date()) {
+      const areas = Array.isArray(providerAreas) ? providerAreas : [providerAreas];
       return requests
         .find({
           status: { $in: QUOTABLE_STATUSES },
           categoryId: { $in: categoryIds },
-          area: { $in: serviceAreas },
-          ...availableExpiryFilter(now),
+          $and: [
+            { $or: [{ area: { $in: areas } }, { 'location.district': providerDistrict }] },
+            availableExpiryFilter(now),
+          ],
         })
         .sort({ createdAt: -1 })
         .toArray();

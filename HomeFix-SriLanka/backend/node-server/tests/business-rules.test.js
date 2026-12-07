@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import bcrypt from 'bcryptjs';
 import { createAuthService } from '../src/services/auth.service.js';
 import { publicProvider } from '../src/services/provider.service.js';
-import { createBookingService } from '../src/services/booking.service.js';
+import { createBookingService, publicBooking } from '../src/services/booking.service.js';
 import { createReviewService } from '../src/services/review.service.js';
 
 const JWT_KEY = Buffer.alloc(32, 9);
@@ -149,6 +149,25 @@ test('bookingService enforces valid provider/customer status transitions (BR-05)
       },
       reportFailure() {},
     },
+  });
+
+  test('publicBooking preserves the nested booking ID', () => {
+    const booking = publicBooking({
+      _id: 'request-1',
+      categoryId: 'plumbing',
+      description: 'Repair a leaking pipe',
+      area: 'Colombo',
+      booking: {
+        id: 'booking-uuid-1',
+        customerId: 'customer-1',
+        providerId: 'provider-1',
+        status: 'CONFIRMED',
+      },
+    });
+
+    assert.equal(booking.id, 'booking-uuid-1');
+    assert.equal(booking.requestId, 'request-1');
+    assert.equal('_id' in booking, false);
   });
 
   await assert.rejects(

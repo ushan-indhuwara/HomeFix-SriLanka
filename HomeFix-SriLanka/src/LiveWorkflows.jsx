@@ -47,6 +47,7 @@ function requestTitle(request) {
 
 export function LiveRequestWizard({ route, onNavigate, user }) {
   const [services, setServices] = useState([])
+  const [districts, setDistricts] = useState([])
   const [requestState, setRequestState] = useState(() => {
     const savedLocation = user?.savedLocations?.[0]
     const fallback = { categoryId: '', title: '', description: '', preferredDate: '', preferredTime: '08:00', address: savedLocation?.address || '', area: savedLocation?.area || '', flexibleDate: false, contactPreference: 'PHONE' }
@@ -61,13 +62,22 @@ export function LiveRequestWizard({ route, onNavigate, user }) {
   const [uploading, setUploading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [locationNotice, setLocationNotice] = useState('')
   const step = route.includes('/schedule') ? 1 : route.includes('/review') ? 2 : route.includes('/submit') ? 3 : 0
 
   useEffect(() => {
     let active = true
     api('/services').then((items) => {
       if (active && Array.isArray(items)) setServices(items)
+    }).catch((requestError) => {
+      if (active) setError(requestError.message)
+    })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    api('/locations/districts').then((result) => {
+      if (active && Array.isArray(result?.districts)) setDistricts(result.districts)
     }).catch((requestError) => {
       if (active) setError(requestError.message)
     })
@@ -93,8 +103,8 @@ export function LiveRequestWizard({ route, onNavigate, user }) {
     }
     if (step === 1) {
       const preferredDateTime = `${draft.preferredDate}T${draft.preferredTime}:00`
-      if (!draft.preferredDate || new Date(preferredDateTime) <= new Date() || !draft.address.trim() || !draft.area.trim()) {
-        setError('Choose a future date and enter the service address and area.')
+      if (!draft.preferredDate || new Date(preferredDateTime) <= new Date() || !draft.address.trim() || !districts.some((district) => district.name === draft.area)) {
+        setError('Choose a future date, service address, and supported district.')
         return
       }
       goStep(2)
@@ -141,15 +151,6 @@ export function LiveRequestWizard({ route, onNavigate, user }) {
   const steps = ['Details', 'Schedule', 'Review', 'Submit']
   const selectedService = services.find((service) => String(service.id) === String(draft.categoryId))
   const savedLocations = Array.isArray(user?.savedLocations) ? user.savedLocations : []
-  const useCurrentLocation = () => {
-    setLocationNotice('')
-    if (!navigator.geolocation) { setLocationNotice('Location is unavailable in this browser. Enter your district or city instead.'); return }
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => setLocationNotice(`Current location detected (${coords.latitude.toFixed(4)}, ${coords.longitude.toFixed(4)}). Add your street address and area below.`),
-      () => setLocationNotice('Location permission was not granted. Enter your district or city instead.'),
-      { timeout: 8000 },
-    )
-  }
   const uploadPhotos = async (event) => {
     const files = [...(event.target.files || [])]
     if (!files.length) return
@@ -178,11 +179,9 @@ export function LiveRequestWizard({ route, onNavigate, user }) {
           </div>
         </section>}
         {step === 1 && <>
-          <section className="ws-card ws-request-card"><span className="ws-request-kicker">STEP 2 · SCHEDULE</span><h2>Where is the work?</h2><p className="ws-request-subtitle">Add the service address so nearby professionals can respond.</p>
-            <div className="ws-form ws-request-fields"><label>Street address<input required maxLength={300} value={draft.address} onChange={(event) => update('address', event.target.value)} placeholder="House or apartment number and street" /></label><label>District or city<input required maxLength={100} value={draft.area} onChange={(event) => update('area', event.target.value)} placeholder="e.g. Colombo 05" /></label>
-              {savedLocations.length > 0 && <div className="ws-request-saved"><span>Saved addresses</span><div>{savedLocations.map((location, index) => <button type="button" key={`${location.label}-${index}`} className={draft.address === location.address ? 'selected' : ''} onClick={() => { update('address', location.address || ''); update('area', location.area || '') }}><b>{location.label || 'Saved address'}</b><small>{location.area || location.address}</small></button>)}</div></div>}
-              <div className="ws-request-map" role="img" aria-label="Map preview for the service location"><span className="ws-map-road road-one"/><span className="ws-map-road road-two"/><span className="ws-map-road road-three"/><span className="ws-map-park park-one"/><span className="ws-map-water"/><span className="ws-map-label map-label-one">Colombo</span><span className="ws-map-label map-label-two">Main Street</span><img src="/figma-58851.svg" alt="" /></div>
-              <button className="ws-request-location" type="button" onClick={useCurrentLocation}><img src="/figma-9a2f3.svg" alt=""/> Use my current location</button><p className="ws-request-hint">{locationNotice || 'Location permission refused? Type your district or city instead.'}</p>
+          <section className="ws-card ws-request-card"><span className="ws-request-kicker">STEP 2 · SCHEDULE</span><h2>Where is the work?</h2><p className="ws-request-subtitle">Choose the district where the work is needed. Providers in that district can respond.</p>
+            <div className="ws-form ws-request-fields"><label>Street address<input required maxLength={300} value={draft.address} onChange={(event) => update('address', event.target.value)} placeholder="House or apartment number and street" /></label><label>District<select required value={districts.some((item) => item.name === draft.area) ? draft.area : ''} onChange={(event) => update('area', event.target.value)}><option value="">Choose a district</option>{districts.map((district) => <option key={district.name} value={district.name}>{district.name}</option>)}</select></label>
+              {savedLocations.length > 0 && <div className="ws-request-saved"><span>Saved addresses</span><div>{savedLocations.map((location, index) => <button type="button" key={`${location.label}-${index}`} className={draft.address === location.address ? 'selected' : ''} onClick={() => { update('address', location.address || ''); const area=(location.area||'').trim().toLowerCase(); const match=districts.find(item=>item.name.toLowerCase()===area)||districts.find(item=>item.cities.some(city=>city.toLowerCase()===area)); update('area',match?.name||'') }}><b>{location.label || 'Saved address'}</b><small>{location.area || location.address}</small></button>)}</div></div>}
             </div>
           </section>
           <section className="ws-card ws-request-card"><span className="ws-request-kicker">VISIT PREFERENCE</span><h2>When should we come?</h2><p className="ws-request-subtitle">Choose a preferred day and time window. Providers can suggest alternatives.</p>
@@ -193,7 +192,7 @@ export function LiveRequestWizard({ route, onNavigate, user }) {
           </section>
         </>}
         {step >= 2 && <section className="ws-card ws-request-card"><span className="ws-request-kicker">{step === 2 ? 'STEP 3 · REVIEW' : 'STEP 4 · SUBMIT'}</span><h2>{step === 2 ? 'Review your request' : 'Send your request'}</h2><p className="ws-request-subtitle">Check your details before sending them to nearby professionals.</p>
-          <div className="ws-request-review"><div><span>Service</span><b>{selectedService?.name || 'Select a service'}</b></div><div><span>Request</span><b>{draft.title || 'Add a request title'}</b></div><div><span>Work details</span><p>{draft.description || 'Add a description of the work.'}</p></div><div><span>Service address</span><b>{[draft.address, draft.area].filter(Boolean).join(', ') || 'Add your service address'}</b></div><div><span>Preferred visit</span><b>{draft.preferredDate ? dateLabel(`${draft.preferredDate}T${draft.preferredTime}:00`) : 'Choose a preferred date'}{draft.flexibleDate ? ' · Flexible by one day' : ''}</b></div><div><span>Contact preference</span><b>{draft.contactPreference === 'EMAIL' ? user?.email || 'Email' : user?.phoneNumber || 'Phone call'}</b></div></div>
+          <div className="ws-request-review"><div><span>Service</span><b>{selectedService?.name || 'Select a service'}</b></div><div><span>Request</span><b>{draft.title || 'Add a request title'}</b></div><div><span>Work details</span><p>{draft.description || 'Add a description of the work.'}</p></div><div><span>Service address</span><b>{[draft.address, draft.area].filter(Boolean).join(', ') || 'Add your service address'}</b></div><div><span>District matching</span><b>Visible to approved providers in {draft.area || 'your selected district'}</b></div><div><span>Preferred visit</span><b>{draft.preferredDate ? dateLabel(`${draft.preferredDate}T${draft.preferredTime}:00`) : 'Choose a preferred date'}{draft.flexibleDate ? ' · Flexible by one day' : ''}</b></div><div><span>Contact preference</span><b>{draft.contactPreference === 'EMAIL' ? user?.email || 'Email' : user?.phoneNumber || 'Phone call'}</b></div></div>
           <div className="ws-request-edit"><button type="button" className="ws-link" onClick={() => goStep(0)}>Edit request details</button><button type="button" className="ws-link" onClick={() => goStep(1)}>Edit schedule</button></div>
         </section>}
         <ErrorNotice>{error}</ErrorNotice>

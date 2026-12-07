@@ -1,5 +1,4 @@
 import { fail } from '../utils/errors.js';
-import { sid } from '../utils/http.js';
 import { requireText } from '../utils/validators.js';
 
 export const PROVIDER_TRANSITIONS = {
@@ -15,13 +14,18 @@ export const CUSTOMER_TRANSITIONS = {
 };
 
 export function publicBooking(requestDoc) {
+  const { _id, id, ...bookingFields } = requestDoc.booking;
+  const bookingId = id ?? _id;
+  if (bookingId == null) throw new Error('Booking record is missing its ID');
   return {
-    ...sid(requestDoc.booking),
+    ...bookingFields,
+    id: String(bookingId),
     requestId: String(requestDoc._id),
     categoryId: requestDoc.categoryId,
     description: requestDoc.description,
     area: requestDoc.area,
     address: requestDoc.address,
+    location: requestDoc.location,
     preferredDateTime: requestDoc.preferredDateTime,
   };
 }

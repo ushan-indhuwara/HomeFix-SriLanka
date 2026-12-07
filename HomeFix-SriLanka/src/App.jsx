@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import { api, jsonBody, readSession, saveSession } from './api'
+import RequestPhoto from './RequestPhoto'
 import PublicAuthPage from './PublicAuthPage'
 import SearchResults from './SearchResults'
 import ProviderProfile from './ProviderProfile'
@@ -28,6 +29,14 @@ function formatDate(value) {
 
 function formatMoney(value) {
   return `LKR ${Number(value || 0).toLocaleString()}`
+}
+
+function areaMatchesDistrict(area, district) {
+  const normalizedArea = String(area).trim().toLowerCase()
+  return normalizedArea === district.name.toLowerCase() || district.cities.some((city) => {
+    const normalizedCity = city.toLowerCase()
+    return normalizedArea === normalizedCity || normalizedArea.startsWith(`${normalizedCity} `)
+  })
 }
 
 function toPublicProvider(provider, index = 0) {
@@ -60,6 +69,8 @@ function App() {
   const [selectedPublicProvider, setSelectedPublicProvider] = useState(null)
   const [dbStatus, setDbStatus] = useState('checking')
   const [services, setServices] = useState([])
+  const [districts, setDistricts] = useState([])
+  const [locationOptionsError, setLocationOptionsError] = useState('')
   const [activeView, setActiveView] = useState('overview')
   const [authMode, setAuthMode] = useState(null)
   const [authForm, setAuthForm] = useState({
@@ -148,12 +159,12 @@ function App() {
     businessName: '',
     description: '',
     categoryIds: [],
-    serviceAreas: '',
+    serviceAreas: [],
+    location: { district: '', city: '' },
     yearsExperience: '0',
     indicativePriceFromLkr: '',
     indicativePriceToLkr: '',
   })
-  const [verificationReasons, setVerificationReasons] = useState({})
   const [requestForm, setRequestForm] = useState({
     categoryId: '',
     description: '',
@@ -162,6 +173,8 @@ function App() {
     contactPreference: 'PHONE',
     preferredDateTime: '',
   })
+  const [requestPhotoUrls, setRequestPhotoUrls] = useState([])
+  const [uploadingPhotos, setUploadingPhotos] = useState(false)
   const [quoteModal, setQuoteModal] = useState(null)
   const [quoteForm, setQuoteForm] = useState({
     priceLkr: '',
@@ -214,7 +227,8 @@ function App() {
           businessName: profile.businessName || '',
           description: profile.description || '',
           categoryIds: Array.isArray(profile.categoryIds) ? profile.categoryIds : [],
-          serviceAreas: Array.isArray(profile.serviceAreas) ? profile.serviceAreas.join(', ') : '',
+          serviceAreas: Array.isArray(profile.serviceAreas) ? profile.serviceAreas : [],
+          location: { district: profile.location?.district || '', city: profile.location?.city || '' },
           yearsExperience: String(profile.yearsExperience || 0),
           indicativePriceFromLkr: profile.indicativePriceFromLkr ?? '',
           indicativePriceToLkr: profile.indicativePriceToLkr ?? '',
@@ -251,13 +265,22 @@ function App() {
     let active = true
     async function loadPublicData() {
       try {
-        const [health, serviceList] = await Promise.all([
+        const [health, serviceList, locationOptions] = await Promise.all([
           api('/health').catch(() => null),
           api('/services').catch(() => []),
+          api('/locations/districts')
+            .then((data) => ({ data }))
+            .catch((error) => ({ error })),
         ])
         if (!active) return
         setDbStatus(health?.database === 'UP' ? 'connected' : 'offline')
         setServices(Array.isArray(serviceList) ? serviceList : [])
+        if (Array.isArray(locationOptions.data?.districts)) {
+          setDistricts(locationOptions.data.districts)
+          setLocationOptionsError('')
+        } else {
+          setLocationOptionsError(locationOptions.error?.message || 'District options are unavailable. Please try again later.')
+        }
       } catch {
         if (active) setDbStatus('offline')
       }
@@ -321,27 +344,95 @@ function App() {
     navigatePublic('/')
   }
 
+  async function uploadRequestPhotos(event) {
+    const input = event.currentTarget
+    const files = Array.from(input.files || [])
+    input.value = ''
+    if (!files.length) return
+
+    if (requestPhotoUrls.length + files.length > 5) {
+      setMessage('You can attach up to five photos to a request.')
+      return
+    }
+
+    const invalidFile = files.find((file) => (
+      !['image/jpeg', 'image/png'].includes(file.type) ||
+      file.size < 1 ||
+      file.size > 5 * 1024 * 1024
+    ))
+    if (invalidFile) {
+      setMessage('Choose a JPG or PNG image under 5 MB.')
+      return
+    }
+
+    setUploadingPhotos(true)
+    setMessage('')
+    try {
+      for (const file of files) {
+        const body = new FormData()
+        body.append('file', file)
+        const uploaded = await api('/uploads/request-photos', { method: 'POST', body })
+        setRequestPhotoUrls((current) => [...current, uploaded.url])
+      }
+    } catch (error) {
+      setMessage(error.message)
+    } finally {
+      setUploadingPhotos(false)
+    }
+  }
+
   async function handleCreateRequest(event) {
     event.preventDefault()
     setMessage('')
+    if (!requestForm.area) {
+      setMessage('Choose the service district before submitting.')
+      return
+    }
+    if (uploadingPhotos) {
+      setMessage('Wait for your photos to finish uploading.')
+      return
+    }
     try {
       await api('/requests', {
         method: 'POST',
-        body: jsonBody({ ...requestForm, photoUrls: [] }),
+        body: jsonBody({
+          categoryId: requestForm.categoryId,
+          description: requestForm.description,
+          area: requestForm.area,
+          address: requestForm.address,
+          contactPreference: requestForm.contactPreference,
+          preferredDateTime: requestForm.preferredDateTime,
+          photoUrls: requestPhotoUrls,
+        }),
       })
       setRequestForm({
         categoryId: '',
         description: '',
         area: '',
+        city: '',
         address: '',
         contactPreference: 'PHONE',
         preferredDateTime: '',
       })
+      setRequestPhotoUrls([])
       setMessage('Your service request is live.')
       await refreshAccountData()
     } catch (error) {
       setMessage(error.message)
     }
+  }
+
+  function renderRequestPhotoGallery(photoUrls, label) {
+    if (!Array.isArray(photoUrls) || !photoUrls.length) return null
+    return (
+      <div className="request-photo-gallery" aria-label={`${label} photos`}>
+        {photoUrls.map((url, index) => (
+          <figure className="request-photo-card" key={`${url}-${index}`}>
+            <RequestPhoto url={url} alt={`${label} photo ${index + 1}`} />
+          </figure>
+        ))}
+      </div>
+    )
   }
 
   async function acceptQuotation(quotationId) {
@@ -374,12 +465,15 @@ function App() {
   async function updateBooking(bookingId, status) {
     setMessage('')
     try {
-      await api(`/bookings/${bookingId}/status`, {
+      const updatedBooking = await api(`/bookings/${bookingId}/status`, {
         method: 'PATCH',
         body: jsonBody({ status, reason: `Updated to ${status}` }),
       })
       setMessage(`Booking updated to ${status.replaceAll('_', ' ').toLowerCase()}.`)
       await refreshAccountData()
+      setBookings((current) => current.map((booking) =>
+        booking.id === updatedBooking.id ? updatedBooking : booking,
+      ))
     } catch (error) {
       setMessage(error.message)
     }
@@ -440,14 +534,18 @@ function App() {
   async function saveProviderProfile(event) {
     event.preventDefault()
     setMessage('')
-    if (!providerProfileForm.categoryIds.length || !providerProfileForm.serviceAreas.trim()) {
-      setMessage('Select at least one service and enter at least one service area.')
+    if (!providerProfileForm.categoryIds.length) {
+      setMessage('Select at least one service category.')
+      return
+    }
+    if (!providerProfileForm.location?.district || !providerProfileForm.location?.city) {
+      setMessage('Choose your business district and city to receive matching requests.')
       return
     }
     const body = {
       ...providerProfileForm,
       categoryIds: providerProfileForm.categoryIds,
-      serviceAreas: providerProfileForm.serviceAreas.split(',').map((area) => area.trim()).filter(Boolean),
+      serviceAreas: providerProfileForm.serviceAreas,
       yearsExperience: Number(providerProfileForm.yearsExperience),
       indicativePriceFromLkr: providerProfileForm.indicativePriceFromLkr === '' ? null : Number(providerProfileForm.indicativePriceFromLkr),
       indicativePriceToLkr: providerProfileForm.indicativePriceToLkr === '' ? null : Number(providerProfileForm.indicativePriceToLkr),
@@ -467,15 +565,10 @@ function App() {
 
   async function decideProvider(providerId, status) {
     setMessage('')
-    const reason = verificationReasons[providerId]?.trim()
-    if (!reason) {
-      setMessage('Add a decision reason before reviewing this provider.')
-      return
-    }
     try {
       await api(`/admin/providers/${providerId}/verification`, {
         method: 'PUT',
-        body: jsonBody({ status, reason }),
+        body: jsonBody({ status }),
       })
       setMessage(`Provider ${status.toLowerCase()}.`)
       await refreshAccountData()
@@ -699,14 +792,20 @@ function App() {
         <section className="panel">
           <div className="panel-heading"><div><span className="section-kicker">New request</span><h2>Describe your service need</h2></div></div>
           {message ? <p className="app-message">{message}</p> : null}
+          {locationOptionsError ? <p className="app-message">{locationOptionsError}</p> : null}
           <form className="request-form" onSubmit={handleCreateRequest}>
             <label><span>Service category</span><select required value={requestForm.categoryId} onChange={(e) => setRequestForm({ ...requestForm, categoryId: e.target.value })}><option value="">Choose a service</option>{services.map((service) => <option value={service.id} key={service.id}>{service.name}</option>)}</select></label>
-            <label><span>Area</span><input required value={requestForm.area} onChange={(e) => setRequestForm({ ...requestForm, area: e.target.value })} placeholder="Colombo 05" /></label>
-            <label><span>Address</span><input required value={requestForm.address} onChange={(e) => setRequestForm({ ...requestForm, address: e.target.value })} placeholder="Street address" /></label>
+            <label><span>District</span><select required value={requestForm.area} onChange={(e) => setRequestForm({ ...requestForm, area: e.target.value })}><option value="">Choose a district</option>{districts.map((district) => <option value={district.name} key={district.name}>{district.name}</option>)}</select></label>
+            <label className="full-field"><span>Street or landmark details (optional)</span><input maxLength={300} value={requestForm.address} onChange={(e) => setRequestForm({ ...requestForm, address: e.target.value })} placeholder="House number, street, or a nearby landmark" /></label>
+            <p className="full-field location-picker-status">Your request will be visible to approved providers in the selected district.</p>
             <label><span>Preferred date</span><input required type="datetime-local" value={requestForm.preferredDateTime} onChange={(e) => setRequestForm({ ...requestForm, preferredDateTime: e.target.value })} /></label>
             <label><span>Contact preference</span><select value={requestForm.contactPreference} onChange={(e) => setRequestForm({ ...requestForm, contactPreference: e.target.value })}><option value="PHONE">Phone</option><option value="EMAIL">Email</option></select></label>
             <label className="full-field"><span>Job description</span><textarea required maxLength={3000} value={requestForm.description} onChange={(e) => setRequestForm({ ...requestForm, description: e.target.value })} placeholder="Explain the problem and any details the provider should know" /></label>
-            <button className="primary-button" type="submit">Submit request</button>
+            <label className="full-field"><span>Problem photos (optional, up to 5 JPG or PNG files; 5 MB each)</span><input type="file" accept="image/jpeg,image/png" multiple disabled={uploadingPhotos || requestPhotoUrls.length >= 5} onChange={uploadRequestPhotos} /></label>
+            {uploadingPhotos ? <p className="full-field location-picker-status" role="status">Uploading photos…</p> : null}
+            {requestPhotoUrls.length ? <p className="full-field location-picker-status">{requestPhotoUrls.length} of 5 photos attached. Matching providers can view them.</p> : null}
+            {renderRequestPhotoGallery(requestPhotoUrls, 'Uploaded problem')}
+            <button className="primary-button" type="submit" disabled={uploadingPhotos}>Submit request</button>
           </form>
         </section>
         <section className="panel">
@@ -714,7 +813,12 @@ function App() {
           <div className="list-stack">
             {requests.map((request) => (
               <article className="list-card" key={request.id}>
-                <div className="list-card-main"><span className={`status-badge ${statusClass(request.status)}`}>{request.status}</span><h3>{request.description}</h3><p>{request.area} · {formatDate(request.preferredDateTime)}</p></div>
+                <div className="list-card-main">
+                  <span className={`status-badge ${statusClass(request.status)}`}>{request.status}</span>
+                  <h3>{request.description}</h3>
+                  <p>{request.location ? `${request.location.city}, ${request.location.district}` : request.area} · {formatDate(request.preferredDateTime)}</p>
+                  {renderRequestPhotoGallery(request.photoUrls, 'Request')}
+                </div>
                 {quotations.filter((quote) => quote.requestId === request.id).map((quote) => (
                   <div className="inline-action" key={quote.id}><div><strong>{formatMoney(quote.priceLkr)}</strong><span>{quote.workScope}</span></div>{quote.status === 'ACTIVE' ? <button type="button" className="small-button" onClick={() => acceptQuotation(quote.id)}>Accept quote</button> : <span className={`status-badge ${statusClass(quote.status)}`}>{quote.status}</span>}</div>
                 ))}
@@ -738,7 +842,7 @@ function App() {
             const review = reviewForm[booking.id] || {}
             return (
               <article className="booking-card" key={booking.id}>
-                <div className="booking-main"><span className={`status-badge ${statusClass(booking.status)}`}>{booking.status.replaceAll('_', ' ')}</span><h3>{booking.description}</h3><p>{booking.area} · Booking #{booking.id.slice(0, 8)}</p></div>
+                <div className="booking-main"><span className={`status-badge ${statusClass(booking.status)}`}>{booking.status.replaceAll('_', ' ')}</span><h3>{booking.description}</h3><p>{booking.location ? `${booking.location.city}, ${booking.location.district}` : booking.area} · Booking #{booking.id.slice(0, 8)}</p></div>
                 <div className="booking-actions">
                   {role === 'PROVIDER' && booking.status === 'CONFIRMED' ? <button type="button" className="small-button" onClick={() => updateBooking(booking.id, 'SCHEDULED')}>Mark scheduled</button> : null}
                   {role === 'PROVIDER' && booking.status === 'SCHEDULED' ? <button type="button" className="small-button" onClick={() => updateBooking(booking.id, 'IN_PROGRESS')}>Start work</button> : null}
@@ -765,6 +869,7 @@ function App() {
 
   function renderProviderProfile() {
     const status = providerProfile?.verificationStatus
+    const selectedProviderDistrict = districts.find((district) => district.name === providerProfileForm.location?.district)
     return (
       <div className="panel">
         <div className="panel-heading">
@@ -789,7 +894,32 @@ function App() {
               })} /><span>{service.name}</span></label>
             ))}</div>
           </fieldset>
-          <label className="full-field"><span>Service areas (comma-separated, e.g. Colombo 05, Nugegoda)</span><input required value={providerProfileForm.serviceAreas} onChange={(e) => setProviderProfileForm({ ...providerProfileForm, serviceAreas: e.target.value })} /></label>
+          <fieldset className="category-options full-field">
+            <legend>Districts you serve</legend>
+            <p className="location-picker-status">Requests are matched when the customer selects the same district as your profile and requests a service you offer.</p>
+            {locationOptionsError ? <p className="app-message">{locationOptionsError}</p> : null}
+            <div>{districts.map((district) => (
+              <label key={district.name}>
+                <input
+                  type="checkbox"
+                  checked={providerProfileForm.serviceAreas.some((area) => areaMatchesDistrict(area, district))}
+                  onChange={(event) => setProviderProfileForm((current) => {
+                    const remaining = current.serviceAreas.filter((area) => !areaMatchesDistrict(area, district))
+                    return {
+                      ...current,
+                      serviceAreas: event.target.checked ? [...remaining, district.name] : remaining,
+                    }
+                  })}
+                />
+                <span>{district.name}</span>
+              </label>
+            ))}</div>
+          </fieldset>
+          <div className="full-field location-picker-field">
+            <div><strong>Your service district</strong><p>Customers’ requests in the same district and your selected service categories are shown to you.</p></div>
+            <label><span>District</span><select required value={providerProfileForm.location?.district || ''} onChange={(event) => setProviderProfileForm((current) => ({ ...current, location: { district: event.target.value, city: '' } }))}><option value="">Choose a district</option>{districts.map((district) => <option value={district.name} key={district.name}>{district.name}</option>)}</select></label>
+            <label><span>City or town</span><select required disabled={!selectedProviderDistrict} value={providerProfileForm.location?.city || ''} onChange={(event) => setProviderProfileForm((current) => ({ ...current, location: { ...current.location, city: event.target.value } }))}><option value="">Choose a city or town</option>{(selectedProviderDistrict?.cities || []).map((city) => <option value={city} key={city}>{city}</option>)}{selectedProviderDistrict ? <option value="Other">Other / not listed</option> : null}</select></label>
+          </div>
           <label><span>Indicative minimum price (LKR)</span><input type="number" min="0" value={providerProfileForm.indicativePriceFromLkr} onChange={(e) => setProviderProfileForm({ ...providerProfileForm, indicativePriceFromLkr: e.target.value })} /></label>
           <label><span>Indicative maximum price (LKR)</span><input type="number" min="0" value={providerProfileForm.indicativePriceToLkr} onChange={(e) => setProviderProfileForm({ ...providerProfileForm, indicativePriceToLkr: e.target.value })} /></label>
           <button type="submit" className="primary-button">{providerProfile ? 'Save profile' : 'Submit for verification'}</button>
@@ -808,7 +938,7 @@ function App() {
           {providerProfile && providerProfile.verificationStatus !== 'APPROVED' ? <div className="empty-state"><strong>Profile {providerProfile.verificationStatus.toLowerCase().replaceAll('_', ' ')}</strong><p>Job requests are available after an administrator approves your provider profile.</p></div> : null}
           <div className="list-stack">
             {providerRequests.map((request) => (
-              <article className="list-card" key={request.id}><div className="list-card-main"><span className={`status-badge ${statusClass(request.status)}`}>{request.status}</span><h3>{request.description}</h3><p>{request.area} · {formatDate(request.preferredDateTime)}</p></div><button type="button" className="small-button" onClick={() => { setQuoteModal(request); setQuoteForm({ priceLkr: '', workScope: '', proposedDateTime: '', expiresAt: '', notes: '' }) }}>Submit quotation</button></article>
+              <article className="list-card" key={request.id}><div className="list-card-main"><span className={`status-badge ${statusClass(request.status)}`}>{request.status}</span><h3>{request.description}</h3><p>{request.location ? `${request.location.city}, ${request.location.district}` : request.area} · {formatDate(request.preferredDateTime)}</p>{renderRequestPhotoGallery(request.photoUrls, 'Customer problem')}</div><button type="button" className="small-button" onClick={() => { setQuoteModal(request); setQuoteForm({ priceLkr: '', workScope: '', proposedDateTime: '', expiresAt: '', notes: '' }) }}>Submit quotation</button></article>
             ))}
             {!providerRequests.length ? <div className="empty-state"><strong>No matching requests</strong><p>Approved providers only see requests in their category and service areas.</p></div> : null}
           </div>
@@ -856,7 +986,6 @@ function App() {
           {adminData.providers.map((provider) => (
             <article className="verification-card" key={provider.id}>
               <div><span className={`status-badge ${statusClass(provider.verificationStatus)}`}>{provider.verificationStatus}</span><h3>{provider.businessName}</h3><p>{provider.description}</p><small>{provider.categoryIds?.join(', ')} · {provider.serviceAreas?.join(', ')}</small></div>
-              <label><span>Review reason</span><input value={verificationReasons[provider.id] || ''} onChange={(event) => setVerificationReasons({ ...verificationReasons, [provider.id]: event.target.value })} placeholder="Verification decision reason" /></label>
               <div className="booking-actions"><button type="button" className="small-button" onClick={() => decideProvider(provider.id, 'APPROVED')}>Approve</button><button type="button" className="ghost-button" onClick={() => decideProvider(provider.id, 'CHANGES_REQUESTED')}>Request changes</button><button type="button" className="ghost-button" onClick={() => decideProvider(provider.id, 'REJECTED')}>Reject</button></div>
             </article>
           ))}

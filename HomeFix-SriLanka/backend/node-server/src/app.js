@@ -100,11 +100,13 @@ export function createApp({
     serviceRepository: repositories.serviceRepository,
     auditRepository: repositories.auditRepository,
   });
+  const locationService = createLocationService();
   const providerService = createProviderService({
     providerRepository: repositories.providerRepository,
     auditRepository: repositories.auditRepository,
     notificationService,
     uploadRepository: repositories.uploadRepository,
+    locationService,
   });
   const favouriteService = createFavouriteService({
     favouriteRepository: repositories.favouriteRepository,
@@ -116,6 +118,7 @@ export function createApp({
     providerRepository: repositories.providerRepository,
     quotationRepository: repositories.quotationRepository,
     uploadRepository: repositories.uploadRepository,
+    locationService,
   });
   const quotationService = createQuotationService({
     quotationRepository: repositories.quotationRepository,
@@ -156,7 +159,6 @@ export function createApp({
     auditRepository: repositories.auditRepository,
   });
   const adminProfileService = createAdminProfileService(repositories.adminProfileRepository);
-  const locationService = createLocationService();
   const uploadDirectory = config.uploadDirectory || path.resolve('private-uploads');
   const uploadService = createUploadService({
     uploadRepository: repositories.uploadRepository,

@@ -831,6 +831,7 @@ test('uploads validate content and size and restrict private media access', asyn
         description: 'Provider profile used to validate portfolio media.',
         categoryIds: ['cat-1'],
         serviceAreas: ['Colombo 05'],
+        location: { district: 'Colombo', city: 'Nugegoda', coordinates: { latitude: 6.84, longitude: 79.93 } },
         portfolioUrls: [portfolioData.url],
         verificationEvidenceUrls: [evidenceData.url],
       }),

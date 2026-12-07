@@ -14,6 +14,7 @@ function ProviderProfile({ provider, session, onBack, onLogin, onNavigate }) {
   const [reviewError, setReviewError] = useState('')
   const [requestError, setRequestError] = useState('')
   const [requestBusy, setRequestBusy] = useState(false)
+  const weeklyAvailability = Array.isArray(provider.weeklyAvailability) ? provider.weeklyAvailability : []
 
   useEffect(() => {
     let active = true
@@ -55,6 +56,8 @@ function ProviderProfile({ provider, session, onBack, onLogin, onNavigate }) {
           {submitted && <div className="request-confirmation" role="status"><strong>Request sent</strong><span>Your request was sent to nearby professionals. You can track responses from your customer workspace.</span>{requestReference && <span>Reference: {requestReference}</span>}{session?.user?.role === 'CUSTOMER' && <button type="button" onClick={() => onNavigate('/customer/requests')}>Track request</button>}</div>}
 
           <section className="profile-section-card"><h2>About this professional</h2><p>{provider.description || `${provider.name} provides trusted ${provider.role.toLowerCase()} services. Contact the team to describe your project and receive a quotation tailored to the work.`}</p><div className="profile-facts"><div><span>Experience</span><strong>{provider.yearsExperience ? `${provider.yearsExperience} years` : 'Experienced team'}</strong></div><div><span>Service area</span><strong>{provider.area || 'Sri Lanka'}</strong></div><div><span>Starting price</span><strong>{provider.price || 'Quote on request'}</strong></div></div></section>
+
+          <section className="profile-section-card profile-availability-card"><h2>Weekly availability</h2><p>Local time: Sri Lanka Standard Time (UTC+5:30).</p>{weeklyAvailability.length ? <div className="profile-weekly-hours">{weeklyAvailability.map((item) => <div key={item.day}><span>{item.day}</span><strong>{item.enabled ? `${item.start}–${item.end}` : 'Unavailable'}</strong></div>)}</div> : <p className="profile-availability-empty">This provider has not shared weekly hours yet. Request a quote to confirm a visit time.</p>}</section>
 
           <section className="profile-section-card"><div className="profile-section-heading"><div><h2>Services offered</h2><p>Tell the provider what you need when you request a quote.</p></div></div><div className="profile-services"><span>{provider.role}</span><span>Home maintenance</span><span>Inspection &amp; repair</span></div></section>
 

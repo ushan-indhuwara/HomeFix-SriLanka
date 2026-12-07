@@ -8,6 +8,7 @@ import { createProviderRepository } from '../repositories/provider.repository.js
 import { createAuditRepository } from '../repositories/audit.repository.js';
 import { createAuthService } from '../services/auth.service.js';
 import { createProviderService } from '../services/provider.service.js';
+import { createLocationService } from '../services/location.service.js';
 
 const config = loadConfig();
 const allowMainDatabase = String(process.env.HOMEFIX_ALLOW_MAIN_DATABASE_TEST_SEED).toLowerCase() === 'true';
@@ -29,7 +30,7 @@ try {
     jwtKey: config.jwtKey,
     jwtTtlSeconds: config.jwtTtlSeconds,
   });
-  const providerService = createProviderService({ providerRepository, auditRepository });
+  const providerService = createProviderService({ providerRepository, auditRepository, locationService: createLocationService() });
   const runId = randomBytes(5).toString('hex');
   const credentials = [];
 
@@ -83,6 +84,11 @@ try {
       description: 'Synthetic provider profile created for QA testing.',
       categoryIds: [String(category._id)],
       serviceAreas: ['Colombo'],
+      location: {
+        district: 'Colombo',
+        city: 'Colombo',
+        coordinates: { latitude: 6.9271, longitude: 79.8612 },
+      },
       portfolioUrls: [],
       verificationEvidenceUrls: [],
       availabilityNote: 'QA sample profile',

@@ -3,19 +3,48 @@ import { sid } from '../utils/http.js';
 import { parseStringArray, parseUrls, requireText } from '../utils/validators.js';
 import { queryEnum, queryText, searchPattern } from '../utils/admin-query.js';
 
+const PROVIDER_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+function parseWeeklyAvailability(value, old = {}) {
+  if (value == null) return old.weeklyAvailability || [];
+  if (!Array.isArray(value) || value.length !== PROVIDER_DAYS.length) {
+    throw fail(400, 'weeklyAvailability must contain all seven days');
+  }
+  const seen = new Set();
+  return value.map((item) => {
+    if (!item || !PROVIDER_DAYS.includes(item.day) || seen.has(item.day) || typeof item.enabled !== 'boolean') {
+      throw fail(400, 'Each availability entry must have a unique weekday and enabled value');
+    }
+    seen.add(item.day);
+    if (typeof item.start !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(item.start) ||
+        typeof item.end !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(item.end) ||
+        (item.enabled && item.start >= item.end)) {
+      throw fail(400, `Availability hours for ${item.day} are invalid`);
+    }
+    return { day: item.day, enabled: item.enabled, start: item.start, end: item.end };
+  }).sort((a, b) => PROVIDER_DAYS.indexOf(a.day) - PROVIDER_DAYS.indexOf(b.day));
+}
+
 export function publicProvider(provider) {
   const {
     userId: _userId,
     verificationEvidenceUrls: _verificationEvidenceUrls,
     verificationDecisionReason: _verificationDecisionReason,
     verifiedBy: _verifiedBy,
+    location,
     ...rest
   } = provider;
-  return sid(rest);
+  return sid({
+    ...rest,
+    ...(location ? { location: { district: location.district, city: location.city } } : {}),
+  });
 }
 
-function buildProviderInput(body, userId, old = {}) {
+function buildProviderInput(body, userId, old = {}, locationService) {
   const now = new Date();
+  const locationInput = body.location ?? old.location;
+  const location = locationInput == null ? null : locationService?.validateLocation(locationInput);
+  if (!location?.district) throw fail(400, 'Choose your business district');
   return {
     ...old,
     userId,
@@ -23,9 +52,11 @@ function buildProviderInput(body, userId, old = {}) {
     description: requireText(body.description ?? old.description, 3000, 'description'),
     categoryIds: parseStringArray(body.categoryIds ?? old.categoryIds, 'categoryIds'),
     serviceAreas: parseStringArray(body.serviceAreas ?? old.serviceAreas, 'serviceAreas'),
+    location,
     portfolioUrls: parseUrls(body.portfolioUrls ?? old.portfolioUrls),
     verificationEvidenceUrls: parseUrls(body.verificationEvidenceUrls ?? old.verificationEvidenceUrls),
     availabilityNote: String(body.availabilityNote ?? old.availabilityNote ?? '').slice(0, 300),
+    weeklyAvailability: parseWeeklyAvailability(body.weeklyAvailability, old),
     yearsExperience: Number(body.yearsExperience ?? old.yearsExperience ?? 0),
     indicativePriceFromLkr:
       body.indicativePriceFromLkr == null ? (old.indicativePriceFromLkr ?? null) : Number(body.indicativePriceFromLkr),
@@ -73,6 +104,7 @@ export function createProviderService({
   auditRepository,
   notificationService,
   uploadRepository,
+  locationService,
 }) {
   async function validateUploads(userId, profile) {
     const uploads = [
@@ -175,7 +207,7 @@ export function createProviderService({
     if (await providerRepository.findByUserId(uid)) {
       throw fail(409, 'Provider profile already exists');
     }
-    const profileDoc = buildProviderInput(body, uid);
+    const profileDoc = buildProviderInput(body, uid, {}, locationService);
     await validateUploads(uid, profileDoc);
     const created = await providerRepository.insert(profileDoc);
     return sid(created);
@@ -185,10 +217,23 @@ export function createProviderService({
     const uid = String(userId);
     const old = await providerRepository.findByUserId(uid);
     if (!old) throw fail(404, 'Provider profile not found');
+    if (old.verificationStatus === 'PENDING') {
+      throw fail(409, 'Your provider application is under review. You can submit another application only if it is rejected.');
+    }
+    if (old.verificationStatus === 'CHANGES_REQUESTED') {
+      throw fail(409, 'Your provider application has a changes requested decision. A new submission is allowed only after rejection.');
+    }
 
-    const updatedDoc = buildProviderInput(body, uid, old);
+    const updatedDoc = buildProviderInput(body, uid, old, locationService);
     await validateUploads(uid, updatedDoc);
-    updatedDoc.verificationStatus = old.verificationStatus === 'APPROVED' ? 'APPROVED' : 'PENDING';
+    if (old.verificationStatus === 'REJECTED') {
+      updatedDoc.verificationStatus = 'PENDING';
+      delete updatedDoc.verificationDecisionReason;
+      delete updatedDoc.verifiedAt;
+      delete updatedDoc.verifiedBy;
+    } else {
+      updatedDoc.verificationStatus = old.verificationStatus;
+    }
     updatedDoc.updatedAt = new Date();
 
     await providerRepository.replaceById(old._id, updatedDoc);
@@ -223,22 +268,26 @@ export function createProviderService({
     if (!['APPROVED', 'REJECTED', 'CHANGES_REQUESTED'].includes(status)) {
       throw fail(400, 'Invalid verification status');
     }
-    const reason = requireText(body.reason, 1000, 'reason');
+    const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 1000) : '';
     const updated = await providerRepository.updateVerification(providerId, {
       verificationStatus: status,
-      verificationDecisionReason: reason,
+      verificationDecisionReason: reason || null,
       verifiedBy: String(actorId),
       verifiedAt: new Date(),
       updatedAt: new Date(),
     });
     if (!updated) throw fail(404, 'Provider profile not found');
 
-    await auditRepository.record(actorId, `PROVIDER_${status}`, 'PROVIDER', updated._id, reason);
+    await auditRepository.record(actorId, `PROVIDER_${status}`, 'PROVIDER', updated._id, reason || null);
+    const notificationCopy = status === 'APPROVED'
+      ? { title: 'Service provider profile approved', message: 'Your provider profile has been approved by HomeFix and is now visible to customers.' }
+      : status === 'REJECTED'
+        ? { title: 'Provider application rejected', message: 'Your provider application was rejected. Review the decision details in your profile before resubmitting.' }
+        : { title: 'Provider application needs changes', message: 'HomeFix reviewed your provider application. Check the decision details in your profile.' };
     await notificationService.notify({
       userId: updated.userId,
       type: 'PROVIDER_VERIFICATION_DECIDED',
-      title: 'Provider application updated',
-      message: `Your provider verification status is now ${status}.`,
+      ...notificationCopy,
       referenceType: 'PROVIDER',
       referenceId: updated._id,
     });

@@ -42,6 +42,7 @@ export async function connectDatabase(uri, dbName) {
     ensureUniqueIndex(collections.passwordResets, { tokenHash: 1 }),
     ensureUniqueIndex(collections.favourites, { customerId: 1, providerId: 1 }),
     collections.requests.createIndex({ status: 1, expiresAt: 1 }),
+    collections.requests.createIndex({ status: 1, categoryId: 1, expiresAt: 1 }),
     collections.quotations.createIndex({ status: 1, expiresAt: 1 }),
     collections.messages.createIndex({ bookingId: 1, createdAt: -1 }),
     collections.notifications.createIndex({ userId: 1, createdAt: -1 }),

@@ -186,3 +186,5 @@
   .result-actions { grid-template-columns: 1fr; }
   .result-provider-title { flex-direction: column; gap: 6px; }
 }
+.result-availability{margin:8px 0 0;color:#748197;font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+.result-availability strong{color:#39516d}

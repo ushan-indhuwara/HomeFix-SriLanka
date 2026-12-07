@@ -5,6 +5,7 @@ import './SearchResults.css'
 const icon = (file, className = '') => <img className={`results-icon ${className}`} src={`/figma-${file}.svg`} alt="" aria-hidden="true" />
 const numericPrice = (provider) => Number(provider.priceValue ?? provider.priceFrom ?? String(provider.price || '').replace(/[^\d]/g, '')) || Infinity
 const reviewCount = (value) => Number.isFinite(Number(value)) ? Number(value) : Number.parseInt(value, 10) || 0
+const availabilitySummary = (provider) => (provider.weeklyAvailability || []).filter((item) => item.enabled).map((item) => `${item.day.slice(0, 3)} ${item.start}–${item.end}`).join(' · ')
 
 function SearchResults({ services, initialProfessionals, searchParams, onSearch, onViewProfile }) {
   const [categoryId, setCategoryId] = useState(searchParams.get('categoryId') || '')
@@ -78,8 +79,11 @@ function SearchResults({ services, initialProfessionals, searchParams, onSearch,
     const rows = providers.filter((provider) => {
       const rating = Number(provider.rating || 0)
       const price = numericPrice(provider)
-      const days = String(provider.availabilityNote || '').toLowerCase()
-      const available = !availability || (availability === 'today' ? days.includes(today) : Boolean(days))
+      const schedule = Array.isArray(provider.weeklyAvailability) ? provider.weeklyAvailability : []
+      const legacyHours = String(provider.availabilityNote || '').toLowerCase()
+      const available = !availability || (availability === 'today'
+        ? (schedule.length ? schedule.some((item) => item.enabled && item.day.slice(0, 3).toLowerCase() === today) : legacyHours.includes(today))
+        : (schedule.length ? schedule.some((item) => item.enabled) : Boolean(legacyHours)))
       const needle = query.trim().toLowerCase()
       const searchable = `${provider.name || ''} ${provider.role || ''} ${provider.description || ''} ${provider.area || ''}`.toLowerCase()
       return (!needle || searchable.includes(needle)) && available && (!minRating || rating >= Number(minRating)) && (price === Infinity || price <= priceLimit)
@@ -153,6 +157,7 @@ function SearchResults({ services, initialProfessionals, searchParams, onSearch,
                     <div className="result-provider-title"><div><h3>{provider.name}</h3><p>{provider.role}</p></div><span className="result-verified">{icon('e1dbb')} Verified</span></div>
                     <div className="result-meta"><span className="result-rating">{icon('ea607')} <strong>{Number(provider.rating || 0).toFixed(1)}</strong></span><span>{reviewCount(provider.reviews).toLocaleString()} reviews</span><i /><span>{provider.yearsExperience ? `${provider.yearsExperience} years’ experience` : 'Trusted local service'}</span></div>
                     <div className="result-provider-bottom"><span>{icon('ddfe2')} {provider.area}</span><strong className="result-price">{provider.price}</strong></div>
+                    <p className="result-availability"><strong>Weekly hours:</strong> {availabilitySummary(provider) || 'Not shared yet'}</p>
                     <div className="result-actions"><button className="button result-outline" type="button" onClick={() => onViewProfile(provider)}>View profile</button></div>
                   </div>
                 </article>
